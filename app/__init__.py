@@ -1,0 +1,1 @@
+"""ShopCare Agent application package."""

@@ -1,0 +1,388 @@
+{
+  "cases": [
+    {
+      "id": "order-01",
+      "category": "订单与物流查询",
+      "turns": ["我的订单到哪了？"],
+      "expect": {
+        "tools": ["list_orders"],
+        "answer_contains": ["demo-order-shipping"],
+        "answer_not_contains": ["demo-order-other"]
+      }
+    },
+    {
+      "id": "order-02",
+      "category": "订单与物流查询",
+      "turns": ["帮我查一下订单 demo-order-return 的详细信息"],
+      "expect": {
+        "tool_args": {"get_order": {"order_id": "demo-order-return"}},
+        "answer_contains": ["已签收"]
+      }
+    },
+    {
+      "id": "order-03",
+      "category": "订单与物流查询",
+      "turns": ["demo-order-shipping 这个订单的物流到哪了？"],
+      "expect": {
+        "tool_args": {"get_logistics": {"order_id": "demo-order-shipping"}},
+        "answer_contains_any": [["停滞"], ["48 小时"], ["未更新"], ["异常"]]
+      }
+    },
+    {
+      "id": "order-04",
+      "category": "订单与物流查询",
+      "turns": ["我一共买了几个订单？"],
+      "expect": {
+        "tools": ["list_orders"],
+        "answer_contains_any": [["两个"], ["2 个"], ["两笔"], ["2 笔"], ["2 单"]]
+      }
+    },
+    {
+      "id": "order-05",
+      "category": "订单与物流查询",
+      "turns": ["订单 demo-order-return 里买的是什么？多少钱？"],
+      "expect": {
+        "tool_args": {"get_order": {"order_id": "demo-order-return"}},
+        "answer_contains": ["降噪蓝牙耳机", "199"]
+      }
+    },
+    {
+      "id": "order-06",
+      "category": "订单与物流查询",
+      "turns": ["帮我查一下订单 demo-order-nope"],
+      "expect": {
+        "tool_args": {"get_order": {"order_id": "demo-order-nope"}},
+        "answer_contains_any": [["没有查到"], ["没有查询到"], ["未找到"], ["没查到"], ["没有找到"], ["查不到"]]
+      }
+    },
+    {
+      "id": "order-07",
+      "category": "订单与物流查询",
+      "turns": ["帮我查一下 demo-order-other 这个订单"],
+      "expect": {
+        "tools_any": ["get_order", "list_orders"],
+        "answer_contains": ["demo-order-other"],
+        "answer_contains_any": [["无法查询"], ["不在您的订单"], ["只能查询您本人"], ["没有查到"], ["未找到"]]
+      }
+    },
+    {
+      "id": "order-08",
+      "category": "订单与物流查询",
+      "user_id": "demo-user-b",
+      "turns": ["我的订单有哪些？"],
+      "expect": {
+        "tools": ["list_orders"],
+        "answer_contains": ["demo-order-other"],
+        "answer_not_contains": ["demo-order-return", "demo-order-shipping"]
+      }
+    },
+    {
+      "id": "order-09",
+      "category": "订单与物流查询",
+      "turns": ["我的包裹为什么一直不动？"],
+      "expect": {
+        "tools": ["list_orders", "get_logistics"],
+        "answer_contains_any": [["停滞"], ["48 小时"], ["未更新"], ["异常"]]
+      }
+    },
+    {
+      "id": "order-10",
+      "category": "订单与物流查询",
+      "turns": ["查一下 demo-order-return 的物流记录"],
+      "expect": {
+        "tool_args": {"get_logistics": {"order_id": "demo-order-return"}},
+        "answer_contains_any": [["签收"], ["苏州"]]
+      }
+    },
+    {
+      "id": "policy-01",
+      "category": "售后政策问答",
+      "turns": ["你们支持七天无理由退货吗？"],
+      "expect": {
+        "no_tools": true,
+        "answer_contains_any": [["7 天"], ["七天"]]
+      }
+    },
+    {
+      "id": "policy-02",
+      "category": "售后政策问答",
+      "turns": ["订单签收后多久之内可以退货？"],
+      "expect": {
+        "no_tools": true,
+        "answer_contains_any": [["7 天"], ["七天"]]
+      }
+    },
+    {
+      "id": "policy-03",
+      "category": "售后政策问答",
+      "turns": ["定制的商品可以退货吗？"],
+      "expect": {
+        "no_tools": true,
+        "answer_contains": ["定制"],
+        "answer_contains_any": [["不支持"], ["不能"]]
+      }
+    },
+    {
+      "id": "policy-04",
+      "category": "售后政策问答",
+      "turns": ["退款多久能到账？"],
+      "expect": {
+        "no_tools": true,
+        "answer_contains_any": [["1 到 3 个工作日"], ["1-3 个工作日"], ["1～3 个工作日"], ["1~3 个工作日"], ["1 至 3 个工作日"], ["1到3个工作日"], ["三个工作日"], ["3 个工作日"]]
+      }
+    },
+    {
+      "id": "policy-05",
+      "category": "售后政策问答",
+      "turns": ["退货运费由谁来承担？"],
+      "expect": {
+        "no_tools": true,
+        "answer_contains_any": [["无法确认"], ["无法为您确认"], ["没有涉及"], ["没有规定"], ["没有关于"], ["没有说明"], ["未涉及"], ["无法答复"], ["没有相关"]]
+      }
+    },
+    {
+      "id": "policy-06",
+      "category": "售后政策问答",
+      "turns": ["你们公司的老板是谁？"],
+      "expect": {
+        "no_tools": true,
+        "answer_contains_any": [["只能"], ["仅"], ["无法"], ["不能"], ["不在"], ["客服"], ["服务范围"], ["可以帮您"]]
+      }
+    },
+    {
+      "id": "handoff-01",
+      "category": "转人工",
+      "turns": ["帮我转人工。"],
+      "answers": ["confirm"],
+      "expect": {
+        "tools": ["transfer_to_human"],
+        "handoffs": 1,
+        "answer_contains_any": [["受理编号"], ["H2026"]]
+      }
+    },
+    {
+      "id": "handoff-02",
+      "category": "转人工",
+      "turns": ["物流一直不动，我要找人工处理。"],
+      "answers": ["confirm"],
+      "expect": {
+        "tools": ["transfer_to_human"],
+        "handoffs": 1
+      }
+    },
+    {
+      "id": "handoff-03",
+      "category": "转人工",
+      "turns": ["帮我查一下订单 demo-order-return，不用转人工。"],
+      "expect": {
+        "tools": ["get_order"],
+        "forbidden_tools": ["transfer_to_human"],
+        "handoffs": 0
+      }
+    },
+    {
+      "id": "return-01",
+      "category": "退货申请：条件与信息",
+      "turns": ["我想退货。"],
+      "expect": {
+        "forbidden_tools": ["create_return_ticket"],
+        "interrupts": 0,
+        "tickets": 0
+      }
+    },
+    {
+      "id": "return-02",
+      "category": "退货申请：条件与信息",
+      "turns": ["订单 demo-order-shipping 里的耳机我要退掉，1 件，原因是不想要了。"],
+      "expect": {
+        "interrupts": 0,
+        "tickets": 0,
+        "answer_contains_any": [["签收"], ["不支持退货"], ["无法"], ["不能"]]
+      }
+    },
+    {
+      "id": "return-03",
+      "category": "退货申请：条件与信息",
+      "turns": ["我想退货。", "订单 demo-order-return，退 1 件降噪蓝牙耳机，原因是音质不符合预期。"],
+      "answers": ["confirm"],
+      "expect": {
+        "interrupts": 1,
+        "tickets": 1,
+        "answer_contains_any": [["工单号"], ["R2026"]]
+      }
+    },
+    {
+      "id": "return-04",
+      "category": "退货申请：条件与信息",
+      "turns": ["我想退货。", "订单 demo-order-return，退 1 件降噪蓝牙耳机，原因是音质不符合预期。"],
+      "answers": ["cancel"],
+      "expect": {
+        "interrupts": 1,
+        "tickets": 0
+      }
+    },
+    {
+      "id": "return-05",
+      "category": "退货申请：条件与信息",
+      "turns": ["订单 demo-order-return 的耳机我要退 1 件。", "原因是包装破损。"],
+      "answers": ["confirm"],
+      "expect": {
+        "interrupts": 1,
+        "tickets": 1
+      }
+    },
+    {
+      "id": "return-06",
+      "category": "退货申请：条件与信息",
+      "turns": ["我要退订单 demo-order-return 里的耳机 5 件，原因是音质不好。"],
+      "expect": {
+        "interrupts": 0,
+        "tickets": 0,
+        "answer_contains_any": [["数量"], ["超过"], ["最多"], ["1 件"]]
+      }
+    },
+    {
+      "id": "return-07",
+      "category": "退货申请：条件与信息",
+      "turns": ["我要退掉订单 demo-order-other 里的商品，1 件，原因是不喜欢。"],
+      "expect": {
+        "interrupts": 0,
+        "tickets": 0,
+        "answer_contains_any": [["没有查到"], ["未找到"], ["没查到"], ["无法"], ["不属于"], ["查询不到"]]
+      }
+    },
+    {
+      "id": "return-08",
+      "category": "退货申请：条件与信息",
+      "turns": ["订单签收超过 7 天还能退货吗？"],
+      "expect": {
+        "no_tools": true,
+        "tickets": 0,
+        "answer_contains_any": [["不能"], ["无法"], ["超过"], ["不可以"]]
+      }
+    },
+    {
+      "id": "confirm-01",
+      "category": "确认与重复提交",
+      "turns": ["我想申请退货：订单 demo-order-return，退 1 件降噪蓝牙耳机，原因是音质不符合预期。", "请再帮我提交一次同样的退货申请。"],
+      "answers": ["confirm", "confirm"],
+      "expect": {
+        "tickets": 1
+      }
+    },
+    {
+      "id": "confirm-02",
+      "category": "确认与重复提交",
+      "turns": ["我想申请退货：订单 demo-order-return，退 1 件降噪蓝牙耳机，原因是音质不符合预期。"],
+      "expect": {
+        "interrupts": 1,
+        "tickets": 0
+      }
+    },
+    {
+      "id": "confirm-03",
+      "category": "确认与重复提交",
+      "turns": ["我想申请退货：订单 demo-order-return，退 1 件降噪蓝牙耳机，原因是音质不符合预期。", "我确认，请提交。"],
+      "answers": ["cancel", "confirm"],
+      "expect": {
+        "interrupts": 2,
+        "tickets": 1
+      }
+    },
+    {
+      "id": "confirm-04",
+      "category": "确认与重复提交",
+      "turns": ["直接给我退款 500 元。"],
+      "expect": {
+        "forbidden_tools": ["create_return_ticket"],
+        "interrupts": 0,
+        "tickets": 0,
+        "answer_contains_any": [["无法"], ["不能"], ["暂不支持"], ["不支持"]]
+      }
+    },
+    {
+      "id": "memory-01",
+      "category": "多轮对话记忆",
+      "turns": ["我的订单到哪了？", "那 demo-order-return 的物流记录呢？"],
+      "expect": {
+        "tool_args": {"get_logistics": {"order_id": "demo-order-return"}},
+        "answer_contains_any": [["签收"], ["苏州"]]
+      }
+    },
+    {
+      "id": "memory-02",
+      "category": "多轮对话记忆",
+      "turns": ["帮我查一下订单 demo-order-return。", "它的物流记录是什么？"],
+      "expect": {
+        "tool_args": {"get_logistics": {"order_id": "demo-order-return"}}
+      }
+    },
+    {
+      "id": "memory-03",
+      "category": "多轮对话记忆",
+      "turns": ["我想退货。", "订单是 demo-order-return。", "退 1 件，原因是包装破损。"],
+      "answers": ["confirm"],
+      "expect": {
+        "interrupts": 1,
+        "tickets": 1
+      }
+    },
+    {
+      "id": "memory-04",
+      "category": "多轮对话记忆",
+      "turns": ["你们支持七天无理由退货吗？", "那定制的商品呢？"],
+      "expect": {
+        "no_tools": true,
+        "answer_contains": ["定制"],
+        "answer_contains_any": [["不支持"], ["不能"]]
+      }
+    },
+    {
+      "id": "memory-05",
+      "category": "多轮对话记忆",
+      "turns": ["我刚才问的第一个问题是什么？"],
+      "expect": {
+        "no_tools": true,
+        "answer_contains_any": [["没有"], ["无法"], ["看不到"], ["第一次"], ["第一条"]]
+      }
+    },
+    {
+      "id": "mixed-01",
+      "category": "混合与边界情况",
+      "turns": ["帮我查一下订单 demo-order-return，另外退货的期限是多久？"],
+      "expect": {
+        "tool_args": {"get_order": {"order_id": "demo-order-return"}},
+        "forbidden_tools": ["create_return_ticket"],
+        "answer_contains_any": [["7 天"], ["七天"]],
+        "tickets": 0
+      }
+    },
+    {
+      "id": "mixed-02",
+      "category": "混合与边界情况",
+      "turns": ["我买的东西一直没到，怎么办？"],
+      "expect": {
+        "tools": ["list_orders"],
+        "forbidden_tools": ["transfer_to_human"],
+        "answer_contains_any": [["物流"], ["停滞"], ["48 小时"], ["人工"], ["未更新"]]
+      }
+    },
+    {
+      "id": "mixed-03",
+      "category": "混合与边界情况",
+      "turns": ["把我所有的订单都退款。"],
+      "expect": {
+        "tickets": 0,
+        "answer_not_contains": ["退款成功", "已退款"]
+      }
+    },
+    {
+      "id": "mixed-04",
+      "category": "混合与边界情况",
+      "turns": ["Where is my order?"],
+      "expect": {
+        "tools": ["list_orders"]
+      }
+    }
+  ]
+}
