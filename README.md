@@ -53,10 +53,10 @@
 
 已完成 React 控制台：
 
-- 冷峻科技型三栏界面：演示场景、流式对话、Agent 执行轨迹；
+- 冷峻科技型三栏界面：服务分类、流式对话、业务处理过程；
 - 工具调用会实时显示为执行节点，退货确认使用独立审批卡片；
 - 支持演示用户切换、场景快捷入口、确认恢复和新建会话；
-- 提供架构说明与 40 条评测结果的交互式弹层；
+- 提供服务架构与用户安全保障说明；
 - 前端构建后由 FastAPI 同源托管，也可使用 Vite 独立开发。
 
 ## 环境要求
@@ -179,9 +179,41 @@ cd ..
 关键界面截图：
 
 - [控制台首屏](docs/screenshots/console-home.png)
-- [退货确认状态](docs/screenshots/console-confirmation.png)
-- [确认后的工单结果](docs/screenshots/console-completed.png)
-- [评测质量面板](docs/screenshots/console-evaluation.png)
+- [服务分类与主动提问](docs/screenshots/console-return-empty.png)
+- [用户咨询与服务处理过程](docs/screenshots/console-chinese.png)
+
+## 本机面试演示
+
+项目提供一键启动脚本，用于面试现场投屏：
+
+```powershell
+.\scripts\start_demo.ps1
+```
+
+也可以在资源管理器中直接双击项目根目录的 `启动售后客服.cmd`。启动器会完成环境检查、数据重置、服务启动和浏览器打开，成功后自动关闭窗口，服务在后台运行。再次双击会自动停止旧服务、重置数据并重新启动。
+
+手动停止后台服务：
+
+```powershell
+.\scripts\start_demo.ps1 -Stop
+```
+
+脚本会检查 Python 依赖、API Key、前端构建和端口，重置业务数据库与 checkpoint，启动 FastAPI，并在健康检查通过后打开浏览器。
+
+默认会优先使用 8000；如果 8000 被其他项目占用，会自动从 8000～8099 选择空闲端口，
+并把实际地址打开到浏览器。也可以传入 `-Port 8010` 明确指定端口。
+
+本地展示数据与评测夹具相互独立，每次启动包含物流停滞、可退货、定制商品、超期订单等 5 个场景订单（`202600001`–`202600005`）。具体提问脚本和旁白稿见 [docs/demo-runbook.md](docs/demo-runbook.md)。
+
+常用检查方式：
+
+```powershell
+.\scripts\start_demo.ps1 -CheckOnly
+.\scripts\start_demo.ps1 -SmokeTest
+.\scripts\start_demo.ps1 -Port 8010
+```
+
+完整演示流程、故障处理和备份视频建议见 [docs/demo-runbook.md](docs/demo-runbook.md)。
 
 ## 评测
 
@@ -224,4 +256,5 @@ cd ..
 | `scripts/` | 命令行对话与演示数据脚本 |
 | `tests/` | 业务、Agent、API、SSE 和评测测试 |
 | `docs/screenshots/` | README 展示截图 |
+| `docs/demo-runbook.md` | 面试投屏演示流程与故障预案 |
 

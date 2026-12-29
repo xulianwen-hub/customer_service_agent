@@ -79,17 +79,21 @@ def add_active_ticket(
     session_factory: sessionmaker[Session],
     *,
     order_item_id: str = "order-1-item-1",
+    order_id: str = "order-1",
     ticket_id: str = "ticket-existing",
     idempotency_key: str = "existing-key",
     quantity: int = 1,
+    user_id: str = "user-a",
+    tenant_id: str = "demo",
 ) -> None:
     with session_factory() as session:
         session.add(
             AfterSalesTicket(
                 ticket_id=ticket_id,
                 ticket_no=f"NO-{ticket_id}",
-                user_id="user-a",
-                order_id="order-1",
+                user_id=user_id,
+                tenant_id=tenant_id,
+                order_id=order_id,
                 order_item_id=order_item_id,
                 ticket_type="RETURN",
                 reason="已有售后申请",

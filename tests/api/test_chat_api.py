@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.agent.graph import build_graph
-from app.api.service import AgentChatService
+from app.api.service import AgentChatService, latest_reply
 from app.core.clock import FrozenClock
 from app.db import Base, create_sqlite_engine
 from app.demo_data import seed_demo_data
@@ -104,15 +104,18 @@ def test_built_frontend_is_served_at_root(tmp_path) -> None:
 
     with TestClient(app) as client:
         response = client.get("/")
+        operations_page = client.get("/ops")
 
     assert response.status_code == 200
     assert "ShopCare frontend" in response.text
+    assert operations_page.status_code == 200
+    assert "ShopCare frontend" in operations_page.text
 
 
 def test_chat_requires_a_user_identity() -> None:
     with api_client(ScriptedModel(AIMessage(content="你好"))) as (client, _factory):
         response = client.post("/api/chat", json={"message": "你好"})
-    assert response.status_code == 422
+    assert response.status_code == 401
 
 
 def test_chat_rejects_a_blank_message() -> None:
@@ -334,6 +337,71 @@ def test_stream_pauses_and_can_be_resumed() -> None:
     )
     assert resumed_events[-1][1]["status"] == "completed"
     assert ticket_count(session_factory) == 1
+
+
+def test_stream_discards_pre_tool_narration_and_does_not_replay_old_turn() -> None:
+    first_turn = AIMessage(content="上一轮已经回答过的问题")
+    tool_preamble = AIMessage(
+        content="我先帮您查询订单，请问是不是这款，方便告诉我原因吗？",
+        tool_calls=[
+            {
+                "id": "call-get-order-2",
+                "name": "get_order",
+                "args": {"order_id": "demo-order-return"},
+            }
+        ],
+    )
+    model = ScriptedModel(
+        first_turn,
+        tool_preamble,
+        tool_call("create_return_ticket", RETURN_ARGS),
+    )
+    with api_client(model) as (client, _session_factory):
+        first = client.post(
+            "/api/chat",
+            headers=HEADERS,
+            json={"message": "你好"},
+        ).json()
+        response = client.post(
+            "/api/chat/stream",
+            headers=HEADERS,
+            json={
+                "message": "就是这款，不降噪，我不满意",
+                "conversation_id": first["conversation_id"],
+            },
+        )
+
+    events = parse_events(response)
+    visible_text = ""
+    for name, data in events:
+        if name == "token" and isinstance(data.get("text"), str):
+            visible_text += data["text"]
+        elif name == "assistant_reset":
+            visible_text = ""
+    assert any(name == "assistant_reset" for name, _data in events)
+    assert visible_text == ""
+    assert any(name == "confirmation" for name, _data in events)
+    assert "上一轮已经回答过的问题" not in response.text
+
+
+def test_latest_reply_never_returns_a_reply_from_a_previous_user_turn() -> None:
+    messages = [
+        AIMessage(content="上一轮回复"),
+        HumanMessage(content="这一轮"),
+        AIMessage(
+            content="工具调用前的过渡文字",
+            tool_calls=[
+                {
+                    "id": "call-1",
+                    "name": "get_order",
+                    "args": {"order_id": "demo-order-return"},
+                }
+            ],
+        ),
+        AIMessage(content="", tool_calls=[]),
+    ]
+
+    assert latest_reply(messages) == ""
 
 
 def test_stream_works_with_the_async_sqlite_checkpointer(tmp_path) -> None:

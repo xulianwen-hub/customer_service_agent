@@ -6,6 +6,7 @@ with the demo data in `app/demo_data.py`. When a rule changes there, update it h
 
 RETURN_WINDOW_DAYS = 7
 REFUND_WORKDAYS = "1 到 3 个工作日"
+POLICY_VERSION = "returns-2026.1"
 
 POLICIES = f"""\
 1. 退货期限：订单签收后 {RETURN_WINDOW_DAYS} 天内可以申请退货，超过期限后无法申请。

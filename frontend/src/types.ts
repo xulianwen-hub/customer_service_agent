@@ -9,16 +9,21 @@ export type AppPhase =
 
 export interface ChatMessage {
   id: string;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "confirmation";
   text: string;
+  kind?: "assistant" | "notification";
+  confirmation?: ConfirmationPayload;
+  confirmationStatus?: "pending" | "confirmed" | "cancelled";
 }
 
 export interface ConfirmationPayload {
   action: string;
-  order_id: string;
-  product_name: string;
-  quantity: number;
-  reason: string;
+  order_id?: string;
+  product_name?: string;
+  quantity?: number;
+  reason?: string;
+  ticket_no?: string;
+  current_status?: string;
   question: string;
 }
 
@@ -32,12 +37,12 @@ export interface TraceStep {
   status: TraceStatus;
 }
 
-export interface Scenario {
+export interface AgentCapability {
   id: string;
   index: string;
   title: string;
   description: string;
-  message: string;
+  samplePrompt: string;
 }
 
 export interface StreamEvent {

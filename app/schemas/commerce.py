@@ -3,12 +3,20 @@ from datetime import datetime
 
 
 @dataclass(frozen=True, slots=True)
+class OrderSummaryItem:
+    order_item_id: str
+    product_name: str
+    quantity: int
+
+
+@dataclass(frozen=True, slots=True)
 class OrderSummary:
     order_id: str
     status: str
     ordered_at: datetime
     item_count: int
     total_quantity: int
+    items: tuple[OrderSummaryItem, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +74,62 @@ class AfterSalesTicketResult:
     quantity: int
     status: str
     created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnTicketSummary:
+    ticket_no: str
+    order_id: str
+    product_name: str
+    quantity: int
+    status: str
+    status_label: str
+    next_action: str
+    can_cancel: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnShipmentDetail:
+    carrier: str
+    tracking_no: str
+    status: str
+    shipped_at: datetime | None
+    received_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnRefundDetail:
+    amount_cents: int
+    currency: str
+    status: str
+    failure_reason: str | None
+    completed_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnTimelineEntry:
+    status: str
+    label: str
+    occurred_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ReturnTicketDetail:
+    ticket_no: str
+    order_id: str
+    product_name: str
+    quantity: int
+    status: str
+    status_label: str
+    next_action: str
+    can_cancel: bool
+    created_at: datetime
+    updated_at: datetime
+    shipment: ReturnShipmentDetail | None
+    refund: ReturnRefundDetail | None
+    timeline: tuple[ReturnTimelineEntry, ...]
 
 
 @dataclass(frozen=True, slots=True)

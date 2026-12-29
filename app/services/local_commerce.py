@@ -8,6 +8,7 @@ from app.schemas.commerce import (
     OrderDetail,
     OrderItemDetail,
     OrderSummary,
+    OrderSummaryItem,
 )
 from app.services.exceptions import OrderNotFoundError
 from app.services.handoffs import HandoffService
@@ -59,6 +60,14 @@ class LocalCommerceService(ReturnTicketService, HandoffService):
                     item_count=len(items_by_order[order.order_id]),
                     total_quantity=sum(
                         item.quantity for item in items_by_order[order.order_id]
+                    ),
+                    items=tuple(
+                        OrderSummaryItem(
+                            order_item_id=item.order_item_id,
+                            product_name=item.product_name_snapshot,
+                            quantity=item.quantity,
+                        )
+                        for item in items_by_order[order.order_id]
                     ),
                 )
                 for order in orders

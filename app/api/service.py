@@ -4,7 +4,13 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    BaseMessage,
+    HumanMessage,
+    ToolMessage,
+)
 from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
@@ -103,8 +109,10 @@ async def pending_confirmation(
 
 
 def latest_reply(messages: Sequence[BaseMessage]) -> str:
-    """Return the latest natural-language assistant response."""
+    """Return a final response from the current user turn, never an older turn."""
     for message in reversed(messages):
+        if isinstance(message, HumanMessage):
+            break
         if not isinstance(message, AIMessage) or message.tool_calls:
             continue
         if text := as_text(message.content):
@@ -262,6 +270,11 @@ class AgentChatService:
                             continue
                         for message in update.get("messages", []):
                             if isinstance(message, AIMessage):
+                                if message.tool_calls:
+                                    # Text emitted before a tool call is progress narration,
+                                    # not a final answer. Tell streaming clients to discard it.
+                                    streamed_text = ""
+                                    yield StreamEvent("assistant_reset", {})
                                 for call in message.tool_calls:
                                     yield StreamEvent(
                                         "tool_start", {"tool": call["name"]}

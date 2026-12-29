@@ -12,5 +12,7 @@ node_modules/
 frontend/node_modules/
 frontend/dist/
 .next/
-data/*.db
+data/*.db*
+data/*.log
 eval/results.json
+docs/demo/*.mp4

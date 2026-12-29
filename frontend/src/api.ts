@@ -8,6 +8,61 @@ interface StreamRequestOptions {
   onEvent: (event: StreamEvent) => void;
 }
 
+export interface UserNotification {
+  notification_id: string;
+  notification_type: string;
+  title: string;
+  content: string;
+  ticket_no: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
+function addUserIdentity(headers: Headers, userId: UserId): void {
+  const accessToken = window.localStorage.getItem("shopcare-user-token");
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  } else {
+    headers.set("X-User-Id", userId);
+  }
+}
+
+async function notificationRequest<T>(
+  path: string,
+  userId: UserId,
+  options: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set("Accept", "application/json");
+  addUserIdentity(headers, userId);
+  const response = await fetch(path, { ...options, headers });
+  if (!response.ok) {
+    throw new Error(`通知服务请求失败（${response.status}）`);
+  }
+  return (await response.json()) as T;
+}
+
+export async function listUnreadNotifications(
+  userId: UserId,
+  signal?: AbortSignal,
+): Promise<UserNotification[]> {
+  const response = await notificationRequest<{
+    notifications: UserNotification[];
+  }>("/api/notifications", userId, { signal });
+  return response.notifications;
+}
+
+export function markNotificationRead(
+  userId: UserId,
+  notificationId: string,
+): Promise<UserNotification> {
+  return notificationRequest<UserNotification>(
+    `/api/notifications/${encodeURIComponent(notificationId)}/read`,
+    userId,
+    { method: "POST" },
+  );
+}
+
 function parseEventBlock(block: string): StreamEvent | null {
   let name = "";
   const dataLines: string[] = [];
@@ -41,13 +96,14 @@ export async function streamChat({
   signal,
   onEvent,
 }: StreamRequestOptions): Promise<void> {
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+  });
+  addUserIdentity(headers, userId);
   const response = await fetch(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-User-Id": userId,
-      Accept: "text/event-stream",
-    },
+    headers,
     body: JSON.stringify(body),
     signal,
   });

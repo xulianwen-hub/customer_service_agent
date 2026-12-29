@@ -33,8 +33,19 @@ def build_graph(
     model_with_tools = model.bind_tools(tools)
 
     def call_model(state: AgentState) -> dict:
+        system_prompt = SYSTEM_PROMPT
+        draft = state.get("return_draft")
+        if draft:
+            system_prompt += (
+                "\n\n当前退货草稿（系统已保存，不要再次询问其中已有字段）：\n"
+                f"订单号：{draft.get('order_id') or '待确认'}\n"
+                f"订单商品编号：{draft.get('order_item_id') or '待确认'}\n"
+                f"商品：{draft.get('product_name') or '待确认'}\n"
+                f"数量：{draft.get('quantity') or '待确认'}\n"
+                f"原因：{draft.get('reason') or '待用户提供'}"
+            )
         response = model_with_tools.invoke(
-            [SystemMessage(content=SYSTEM_PROMPT), *state["messages"]]
+            [SystemMessage(content=system_prompt), *state["messages"]]
         )
         return {"messages": [response]}
 

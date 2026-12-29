@@ -135,3 +135,49 @@ def test_order_details_include_the_item_id_the_return_tools_need(
     inputs = {"messages": [{"role": "user", "content": "查一下订单 order-1"}]}
     result = graph.invoke(inputs, config, context=context)
     assert "商品编号 order-1-item-1" in tool_messages(result)[0]
+
+
+def test_prepare_return_persists_a_draft_then_creates_only_after_confirmation(
+    service, session_factory
+) -> None:
+    add_order(session_factory)
+    model = ScriptedModel(
+        tool_call(
+            "prepare_return",
+            {
+                "order_id": "order-1",
+                "order_item_id": "order-1-item-1",
+                "quantity": 1,
+            },
+        ),
+        AIMessage(content="请说明退货原因"),
+        tool_call("prepare_return", {"reason": "商品不符合预期"}),
+        AIMessage(content="已提交"),
+    )
+    graph = build_graph(service, model, checkpointer=InMemorySaver())
+
+    graph.invoke(
+        {"messages": [{"role": "user", "content": "我要退蓝牙耳机"}]},
+        config,
+        context=context,
+    )
+    first_state = graph.get_state(config).values
+    assert first_state["return_draft"]["order_id"] == "order-1"
+    assert first_state["return_draft"]["order_item_id"] == "order-1-item-1"
+    assert first_state["return_draft"]["quantity"] == 1
+    assert ticket_count(session_factory) == 0
+
+    graph.invoke(
+        {"messages": [{"role": "user", "content": "商品不符合预期"}]},
+        config,
+        context=context,
+    )
+    request = graph.get_state(config).tasks[0].interrupts[0].value
+    assert request["order_id"] == "order-1"
+    assert request["reason"] == "商品不符合预期"
+    assert "order-1-item-1" in model.prompts_seen[-1][0].content
+
+    result = graph.invoke(Command(resume=CONFIRMED), config, context=context)
+    assert ticket_count(session_factory) == 1
+    assert result["return_draft"] is None
+    assert result["messages"][-1].content == "已提交"

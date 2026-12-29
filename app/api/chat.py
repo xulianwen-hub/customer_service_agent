@@ -1,8 +1,7 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
+from app.api.dependencies import UserId
 from app.api.schemas import (
     ChatRequest,
     ChatResponse,
@@ -12,17 +11,6 @@ from app.api.service import AgentChatService, PreparedTurn
 from app.api.streaming import encode_events
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
-
-UserId = Annotated[
-    str,
-    Header(
-        alias="X-User-Id",
-        min_length=1,
-        max_length=64,
-        pattern=r"^[A-Za-z0-9_-]+$",
-    ),
-]
-
 
 def get_service(request: Request) -> AgentChatService:
     return request.app.state.chat_service

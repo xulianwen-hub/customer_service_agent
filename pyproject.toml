@@ -9,6 +9,7 @@ description = "A controllable and evaluable after-sales customer service agent."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.14,<2.0",
     "aiosqlite>=0.19,<1.0",
     "fastapi>=0.115,<1.0",
     "langchain-openai>=1.8,<2.0",
@@ -25,6 +26,9 @@ dev = [
     "httpx>=0.28,<1.0",
     "pytest>=8.3,<9.0",
     "ruff>=0.9,<1.0"
+]
+postgres = [
+    "psycopg[binary]>=3.2,<4.0"
 ]
 
 [tool.setuptools.packages.find]

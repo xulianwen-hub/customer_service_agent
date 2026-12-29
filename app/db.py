@@ -53,11 +53,18 @@ def create_sqlite_engine(url: str) -> Engine:
     return engine
 
 
+def create_database_engine(url: str) -> Engine:
+    """Create the configured database engine without forcing SQLite options."""
+    if url.startswith("sqlite:"):
+        return create_sqlite_engine(url)
+    return create_engine(url, pool_pre_ping=True)
+
+
 class Base(DeclarativeBase):
     pass
 
 
 PROJECT_ROOT.joinpath("data").mkdir(exist_ok=True)
 
-engine = create_sqlite_engine(settings.database_url)
+engine = create_database_engine(settings.database_url)
 SessionFactory = sessionmaker(bind=engine, expire_on_commit=False)

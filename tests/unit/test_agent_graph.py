@@ -59,7 +59,13 @@ def test_tools_do_not_expose_the_user_to_the_model(
 ) -> None:
     for tool in build_tools(service):
         properties = tool.tool_call_schema.model_json_schema()["properties"]
-        assert set(properties) <= {"order_id", "order_item_id", "quantity", "reason"}
+        assert set(properties) <= {
+            "order_id",
+            "order_item_id",
+            "quantity",
+            "reason",
+            "ticket_no",
+        }
 
 
 @pytest.mark.parametrize(
@@ -148,14 +154,24 @@ def test_graph_finishes_when_the_model_answers_directly(
 
 
 def test_prompt_requires_return_confirmation_to_happen_inside_the_tool() -> None:
-    assert "不要先在文字里询问用户是否确认" in SYSTEM_PROMPT
-    assert "必须在本轮直接调用" in SYSTEM_PROMPT
-    assert "这次暂停就是确认环节" in SYSTEM_PROMPT
+    assert "退货申请优先调用 prepare_return" in SYSTEM_PROMPT
+    assert "确认环节由工具内置的 interrupt 完成" in SYSTEM_PROMPT
+    assert "不得再次查询订单" in SYSTEM_PROMPT
+    assert "也不得重复询问是否就是这件商品或再次询问原因" in SYSTEM_PROMPT
 
 
 def test_prompt_does_not_register_a_handoff_without_the_users_consent() -> None:
     assert "不能只因为发现物流异常就主动登记转人工" in SYSTEM_PROMPT
     assert "等用户明确同意后再调用" in SYSTEM_PROMPT
+
+
+def test_prompt_requires_status_lookup_and_confirmed_cancellation() -> None:
+    assert "必须调用 get_return_status" in SYSTEM_PROMPT
+    assert "用户确认前不得创建撤销结果" in SYSTEM_PROMPT
+
+
+def test_prompt_pins_the_active_policy_version() -> None:
+    assert "当前售后政策版本：returns-2026.1" in SYSTEM_PROMPT
 
 
 def test_route_after_model_follows_tool_calls() -> None:

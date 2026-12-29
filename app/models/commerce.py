@@ -8,7 +8,12 @@ from app.db import Base, UTCDateTime
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("ix_users_tenant", "tenant_id"),)
     user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(
+        ForeignKey("tenants.tenant_id"),
+        server_default="demo",
+    )
     display_name: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
@@ -61,10 +66,22 @@ class LogisticsEvent(Base):
 
 class AfterSalesTicket(Base):
     __tablename__ = "after_sales_tickets"
-    __table_args__ = (Index("ix_after_sales_item_status", "order_item_id", "status"),)
+    __table_args__ = (
+        Index("ix_after_sales_item_status", "order_item_id", "status"),
+        Index(
+            "ix_after_sales_ticket_assignment",
+            "assigned_operator_id",
+            "status",
+        ),
+        Index("ix_after_sales_tickets_tenant_status", "tenant_id", "status"),
+    )
     ticket_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     ticket_no: Mapped[str] = mapped_column(String(64), unique=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"))
+    tenant_id: Mapped[str] = mapped_column(
+        ForeignKey("tenants.tenant_id"),
+        server_default="demo",
+    )
     order_id: Mapped[str] = mapped_column(ForeignKey("orders.order_id"))
     order_item_id: Mapped[str] = mapped_column(ForeignKey("order_items.order_item_id"))
     ticket_type: Mapped[str] = mapped_column(String(32), default="RETURN")
@@ -73,17 +90,36 @@ class AfterSalesTicket(Base):
     status: Mapped[str] = mapped_column(String(32), default="PENDING_REVIEW")
     idempotency_key: Mapped[str] = mapped_column(String(128), unique=True)
     request_fingerprint: Mapped[str] = mapped_column(String(64))
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    policy_version: Mapped[str] = mapped_column(
+        String(64),
+        server_default="returns-2026.1",
+    )
+    assigned_operator_id: Mapped[str | None] = mapped_column(
+        ForeignKey("operators.operator_id"),
+        nullable=True,
+    )
+    assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    version_id: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    __mapper_args__ = {"version_id_col": version_id}
 
 
 class HandoffRequest(Base):
     """A request for a human agent to take over a conversation."""
 
     __tablename__ = "handoff_requests"
+    __table_args__ = (Index("ix_handoff_requests_tenant", "tenant_id"),)
     request_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     request_no: Mapped[str] = mapped_column(String(64), unique=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"))
+    tenant_id: Mapped[str] = mapped_column(
+        ForeignKey("tenants.tenant_id"),
+        server_default="demo",
+    )
     thread_id: Mapped[str] = mapped_column(String(128))
     reason: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(32), default="PENDING")

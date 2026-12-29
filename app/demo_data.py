@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.models import LogisticsEvent, Order, OrderItem, Product, User
+from app.models import LogisticsEvent, Operator, Order, OrderItem, Product, Tenant, User
 
 
 def make_order(order_id: str, user_id: str, status: str, now: datetime) -> Order:
@@ -46,10 +46,34 @@ def seed_demo_data(
     if now is None:
         now = datetime.now(UTC)
     with session_factory() as session:
+        if session.get(Tenant, "demo") is None:
+            session.add(
+                Tenant(
+                    tenant_id="demo",
+                    display_name="演示商户",
+                    is_active=True,
+                    created_at=now,
+                )
+            )
+            session.flush()
         session.add_all(
             [
                 User(user_id="demo-user-a", display_name="演示用户 A", created_at=now),
                 User(user_id="demo-user-b", display_name="演示用户 B", created_at=now),
+                Operator(
+                    operator_id="demo-operator-1",
+                    display_name="演示客服",
+                    role="AFTER_SALES_AGENT",
+                    is_active=True,
+                    created_at=now,
+                ),
+                Operator(
+                    operator_id="demo-supervisor",
+                    display_name="演示主管",
+                    role="SUPERVISOR",
+                    is_active=True,
+                    created_at=now,
+                ),
                 Product(
                     sku_id="SKU-EAR-001",
                     title="降噪蓝牙耳机",

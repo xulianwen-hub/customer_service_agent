@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -45,3 +46,48 @@ class ErrorDetail(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorDetail
+
+
+class ReturnShipmentResponse(BaseModel):
+    carrier: str
+    tracking_no: str
+    status: str
+    shipped_at: datetime | None
+    received_at: datetime | None
+
+
+class ReturnRefundResponse(BaseModel):
+    amount_cents: int
+    currency: str
+    status: str
+    failure_reason: str | None
+    completed_at: datetime | None
+
+
+class ReturnTimelineResponse(BaseModel):
+    status: str
+    label: str
+    occurred_at: datetime
+
+
+class ReturnTicketSummaryResponse(BaseModel):
+    ticket_no: str
+    order_id: str
+    product_name: str
+    quantity: int
+    status: str
+    status_label: str
+    next_action: str
+    can_cancel: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class ReturnTicketDetailResponse(ReturnTicketSummaryResponse):
+    shipment: ReturnShipmentResponse | None
+    refund: ReturnRefundResponse | None
+    timeline: list[ReturnTimelineResponse]
+
+
+class ReturnTicketListResponse(BaseModel):
+    tickets: list[ReturnTicketSummaryResponse]

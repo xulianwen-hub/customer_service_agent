@@ -15,6 +15,7 @@ def test_user_can_list_own_orders(service: LocalCommerceService, session_factory
     orders = service.list_orders(user_id="user-a")
     assert [order.order_id for order in orders] == ["order-a"]
     assert orders[0].total_quantity == 2
+    assert orders[0].items[0].order_item_id == "order-a-item-1"
 
 
 def test_user_cannot_read_other_users_order(
