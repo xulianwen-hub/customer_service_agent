@@ -195,7 +195,7 @@ def test_supervisor_can_release_an_operator_claim(session_factory, clock) -> Non
     assert detail.assigned_operator_id is None
 
 
-def test_rejection_requires_a_reason_and_records_the_review(
+def test_rejection_requires_a_reason_records_review_and_notifies_user(
     session_factory, clock
 ) -> None:
     ticket_no = prepare_ticket(session_factory)
@@ -223,9 +223,17 @@ def test_rejection_requires_a_reason_and_records_the_review(
     assert rejected.status == "REJECTED"
     with session_factory() as session:
         review = session.scalar(select(AfterSalesReview))
+        notifications = list(session.scalars(select(UserNotification)))
     assert review is not None
     assert review.decision == "REJECTED"
     assert review.notes == "商品已超过退货期限"
+    assert len(notifications) == 1
+    assert notifications[0].notification_type == "RETURN_REJECTED"
+    assert notifications[0].title == "您的退货申请未通过审核"
+    assert ticket_no in notifications[0].content
+    assert "商品已超过退货期限" not in notifications[0].content
+    assert notifications[0].user_id == "user-a"
+    assert notifications[0].read_at is None
 
 
 def test_approval_creates_one_user_notification_with_idempotent_commands(
@@ -463,6 +471,21 @@ def test_failed_inspection_is_terminal_and_creates_no_refund(
         assert session.scalar(
             select(func.count()).select_from(RefundRecord)
         ) == 0
+        notifications = list(session.scalars(select(UserNotification)))
+    failed_notification = next(
+        item
+        for item in notifications
+        if item.notification_type == "INSPECTION_FAILED"
+    )
+    assert {item.notification_type for item in notifications} == {
+        "RETURN_APPROVED",
+        "INSPECTION_FAILED",
+    }
+    assert failed_notification.title == "退回商品未通过质检"
+    assert ticket_no in failed_notification.content
+    assert "商品已明显使用" not in failed_notification.content
+    assert failed_notification.user_id == "user-a"
+    assert failed_notification.read_at is None
 
 
 def test_internal_notes_are_visible_to_operations_but_not_customer_progress(

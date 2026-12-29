@@ -79,6 +79,15 @@
 - `DEMO_MODE=true` 时，新注册用户可在空订单页载入一次演示订单；
 - 详细设计见 [M7：用户侧订单、物流、自助退货与通知](docs/m7-customer-self-service.md)。
 
+已完成运营闭环收尾：
+
+- 已在真实运营页面走通认领、审核、回寄、签收、质检和退款；
+- 退款异步完成后，运营工作台自动刷新工单详情和列表；
+- 补充审核拒绝、质检不通过的用户终态通知；
+- 通知不包含审核备注、质检说明等内部信息；
+- 用户可在通知中心和退货详情看到最终退款结果；
+- 详细设计见 [M8：运营闭环收尾与终态通知](docs/m8-operations-closeout.md)。
+
 ## 环境要求
 
 Python 3.12 或更高版本。接入模型需要能够访问 DeepSeek 接口。前端开发需要 Node.js 20 或更高版本。
@@ -258,6 +267,9 @@ cd ..
 - [登录页](docs/screenshots/console-login.png)
 - [我的订单](docs/screenshots/console-orders.png)
 - [订单详情和物流](docs/screenshots/console-order-detail.png)
+- [用户退货详情](docs/screenshots/console-return-detail.png)
+- [通知中心](docs/screenshots/console-notifications.png)
+- [运营工作台](docs/screenshots/console-ops-workbench.png)
 - [智能客服控制台](docs/screenshots/console-home.png)
 - [服务分类与主动提问](docs/screenshots/console-return-empty.png)
 - [用户咨询与服务处理过程](docs/screenshots/console-chinese.png)
@@ -340,5 +352,6 @@ cd ..
 | `docs/screenshots/` | README 展示截图 |
 | `docs/m6-authentication.md` | 登录、刷新 Cookie、角色隔离与演示账号 |
 | `docs/m7-customer-self-service.md` | 订单、物流、自助退货、通知和演示订单 |
+| `docs/m8-operations-closeout.md` | 运营完整链路、终态通知和异步退款刷新 |
 | `docs/demo-runbook.md` | 面试投屏演示流程与故障预案 |
 

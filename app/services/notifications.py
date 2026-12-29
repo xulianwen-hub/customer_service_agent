@@ -64,6 +64,82 @@ def record_return_approved_notification(
     return notification
 
 
+def record_return_rejected_notification(
+    session: Session,
+    *,
+    ticket: AfterSalesTicket,
+    occurred_at: datetime,
+) -> UserNotification:
+    """Create the user-facing rejection notice in the review transaction."""
+    dedupe_key = f"return-rejected:{ticket.ticket_id}"
+    existing = session.scalar(
+        select(UserNotification).where(
+            UserNotification.dedupe_key == dedupe_key
+        )
+    )
+    if existing is not None:
+        return existing
+    notification = UserNotification(
+        notification_id=str(uuid4()),
+        user_id=ticket.user_id,
+        tenant_id=ticket.tenant_id,
+        ticket_id=ticket.ticket_id,
+        notification_type="RETURN_REJECTED",
+        title="您的退货申请未通过审核",
+        content=(
+            f"您的退货申请（工单 {ticket.ticket_no}）未通过审核，流程已结束。"
+            "如有疑问，请联系人工客服。"
+        ),
+        payload={
+            "ticket_no": ticket.ticket_no,
+            "status": ticket.status,
+        },
+        dedupe_key=dedupe_key,
+        created_at=occurred_at,
+        read_at=None,
+    )
+    session.add(notification)
+    return notification
+
+
+def record_inspection_failed_notification(
+    session: Session,
+    *,
+    ticket: AfterSalesTicket,
+    occurred_at: datetime,
+) -> UserNotification:
+    """Create the user-facing inspection-failure notice in the inspection transaction."""
+    dedupe_key = f"inspection-failed:{ticket.ticket_id}"
+    existing = session.scalar(
+        select(UserNotification).where(
+            UserNotification.dedupe_key == dedupe_key
+        )
+    )
+    if existing is not None:
+        return existing
+    notification = UserNotification(
+        notification_id=str(uuid4()),
+        user_id=ticket.user_id,
+        tenant_id=ticket.tenant_id,
+        ticket_id=ticket.ticket_id,
+        notification_type="INSPECTION_FAILED",
+        title="退回商品未通过质检",
+        content=(
+            f"您的退货申请（工单 {ticket.ticket_no}）退回商品未通过质检，流程已结束。"
+            "如有疑问，请联系人工客服。"
+        ),
+        payload={
+            "ticket_no": ticket.ticket_no,
+            "status": ticket.status,
+        },
+        dedupe_key=dedupe_key,
+        created_at=occurred_at,
+        read_at=None,
+    )
+    session.add(notification)
+    return notification
+
+
 def record_refund_result_notification(
     session: Session,
     *,

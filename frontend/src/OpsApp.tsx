@@ -106,6 +106,18 @@ export default function OpsApp() {
     void loadDeadLetters();
   }, [statusFilter, assignedToMe]);
 
+  // Refund delivery is asynchronous; keep the open ticket and its list row in sync.
+  useEffect(() => {
+    if (!selectedTicketNo || detail?.status !== "REFUNDING") {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void loadDetail(selectedTicketNo);
+      void loadTickets();
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [selectedTicketNo, detail?.status]);
+
   async function chooseTicket(ticketNo: string): Promise<void> {
     setSelectedTicketNo(ticketNo);
     setError(null);

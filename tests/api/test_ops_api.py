@@ -220,6 +220,39 @@ def test_failed_inspection_requires_api_notes(
     assert response.status_code == 422
 
 
+def test_rejection_notification_is_delivered_to_the_ticket_owner(
+    service, session_factory, clock
+) -> None:
+    prepare_ticket(session_factory)
+    with ops_api_client(service, clock) as (client, _worker):
+        client.post(
+            f"/api/ops/returns/{TICKET_NO}/claim",
+            headers=OPERATOR_HEADERS,
+        )
+        rejected = client.post(
+            f"/api/ops/returns/{TICKET_NO}/reject",
+            headers={**OPERATOR_HEADERS, "Idempotency-Key": "reject"},
+            json={"notes": "商品已超过退货期限"},
+        )
+        notifications = client.get(
+            "/api/notifications",
+            headers={"X-User-Id": "user-a"},
+        )
+        other_user = client.get(
+            "/api/notifications",
+            headers={"X-User-Id": "user-b"},
+        )
+
+    assert rejected.status_code == 200
+    assert notifications.json()["unread_count"] == 1
+    body = notifications.json()["notifications"][0]
+    assert body["notification_type"] == "RETURN_REJECTED"
+    assert body["title"] == "您的退货申请未通过审核"
+    assert TICKET_NO in body["content"]
+    assert "商品已超过退货期限" not in body["content"]
+    assert other_user.json() == {"notifications": [], "unread_count": 0}
+
+
 def test_approval_notification_is_delivered_to_the_user_and_marked_read(
     service, session_factory, clock
 ) -> None:

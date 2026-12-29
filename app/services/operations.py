@@ -67,7 +67,11 @@ from app.services.exceptions import (
     RefundPreconditionError,
     TicketAssignmentRequiredError,
 )
-from app.services.notifications import record_return_approved_notification
+from app.services.notifications import (
+    record_inspection_failed_notification,
+    record_return_approved_notification,
+    record_return_rejected_notification,
+)
 from app.services.return_tickets import _STATUS_LABELS, _parse_status
 
 
@@ -462,6 +466,11 @@ class AfterSalesOperationsService:
                 occurred_at=now,
                 audit=self._audit(operator, {"review_id": review.review_id}),
             )
+            record_return_rejected_notification(
+                session,
+                ticket=ticket,
+                occurred_at=now,
+            )
             return _Outcome(review.review_id, "退货申请已拒绝。")
 
         return self._run_command(
@@ -626,6 +635,12 @@ class AfterSalesOperationsService:
                     {"inspection_id": inspection.inspection_id},
                 ),
             )
+            if inspection_result is InspectionResult.FAILED:
+                record_inspection_failed_notification(
+                    session,
+                    ticket=ticket,
+                    occurred_at=now,
+                )
             message = (
                 "质检通过，工单进入退款阶段。"
                 if inspection_result is InspectionResult.PASSED
