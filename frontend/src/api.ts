@@ -1,9 +1,9 @@
-import type { StreamEvent, UserId } from "./types";
+import { authorizedFetch } from "./auth/authClient";
+import type { StreamEvent } from "./types";
 
 interface StreamRequestOptions {
   path: string;
   body: Record<string, unknown>;
-  userId: UserId;
   signal: AbortSignal;
   onEvent: (event: StreamEvent) => void;
 }
@@ -18,24 +18,16 @@ export interface UserNotification {
   read_at: string | null;
 }
 
-function addUserIdentity(headers: Headers, userId: UserId): void {
-  const accessToken = window.localStorage.getItem("shopcare-user-token");
-  if (accessToken) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
-  } else {
-    headers.set("X-User-Id", userId);
-  }
-}
-
 async function notificationRequest<T>(
   path: string,
-  userId: UserId,
   options: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
-  addUserIdentity(headers, userId);
-  const response = await fetch(path, { ...options, headers });
+  const response = await authorizedFetch("user", path, {
+    ...options,
+    headers,
+  });
   if (!response.ok) {
     throw new Error(`通知服务请求失败（${response.status}）`);
   }
@@ -43,22 +35,19 @@ async function notificationRequest<T>(
 }
 
 export async function listUnreadNotifications(
-  userId: UserId,
   signal?: AbortSignal,
 ): Promise<UserNotification[]> {
   const response = await notificationRequest<{
     notifications: UserNotification[];
-  }>("/api/notifications", userId, { signal });
+  }>("/api/notifications", { signal });
   return response.notifications;
 }
 
 export function markNotificationRead(
-  userId: UserId,
   notificationId: string,
 ): Promise<UserNotification> {
   return notificationRequest<UserNotification>(
     `/api/notifications/${encodeURIComponent(notificationId)}/read`,
-    userId,
     { method: "POST" },
   );
 }
@@ -92,7 +81,6 @@ function parseEventBlock(block: string): StreamEvent | null {
 export async function streamChat({
   path,
   body,
-  userId,
   signal,
   onEvent,
 }: StreamRequestOptions): Promise<void> {
@@ -100,8 +88,7 @@ export async function streamChat({
     "Content-Type": "application/json",
     Accept: "text/event-stream",
   });
-  addUserIdentity(headers, userId);
-  const response = await fetch(path, {
+  const response = await authorizedFetch("user", path, {
     method: "POST",
     headers,
     body: JSON.stringify(body),

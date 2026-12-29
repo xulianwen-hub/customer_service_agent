@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.core.config import settings
 from app.security.principal import (
     PrincipalAuthenticationError,
     PrincipalAuthenticator,
@@ -75,6 +76,50 @@ def test_principal_authenticator_supports_development_headers() -> None:
 
     assert principal.subject_id == "demo-user-a"
     assert principal.tenant_id == "demo"
+
+
+def test_local_authenticator_accepts_a_signed_bearer_token() -> None:
+    codec = SignedPrincipalCodec("local-bearer-secret")
+    authenticator = PrincipalAuthenticator(
+        mode="local",
+        signing_secret="local-bearer-secret",
+        local_tenant_id="demo",
+    )
+    token = codec.issue(
+        subject_id="demo-user-a",
+        principal_type=PrincipalType.USER,
+        tenant_id="demo",
+    )
+
+    principal = authenticator.authenticate(
+        {"Authorization": f"Bearer {token}"},
+        expected_type=PrincipalType.USER,
+    )
+
+    assert principal.subject_id == "demo-user-a"
+
+
+def test_production_requires_signed_auth_secret_and_secure_cookie(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(settings, "auth_mode", "local")
+    monkeypatch.setattr(settings, "principal_signing_secret", "")
+    monkeypatch.setattr(settings, "refresh_cookie_secure", False)
+
+    with pytest.raises(RuntimeError, match="AUTH_MODE=signed"):
+        settings.validate_runtime_security()
+
+    monkeypatch.setattr(settings, "auth_mode", "signed")
+    with pytest.raises(RuntimeError, match="PRINCIPAL_SIGNING_SECRET"):
+        settings.validate_runtime_security()
+
+    monkeypatch.setattr(settings, "principal_signing_secret", "production-secret")
+    with pytest.raises(RuntimeError, match="REFRESH_COOKIE_SECURE"):
+        settings.validate_runtime_security()
+
+    monkeypatch.setattr(settings, "refresh_cookie_secure", True)
+    settings.validate_runtime_security()
 
 
 def test_rate_limiter_removes_old_requests_after_the_window() -> None:

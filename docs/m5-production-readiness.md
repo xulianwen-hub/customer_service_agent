@@ -7,8 +7,12 @@ M5 补齐进入内部或小范围试点前的身份、租户、滥用控制、�
 
 支持两种模式：
 
-- `AUTH_MODE=local`：继续使用 `X-User-Id` 和 `X-Operator-Id`，只用于本地演示；
-- `AUTH_MODE=signed`：只接受 `Authorization: Bearer <token>`。
+- `AUTH_MODE=signed`：默认模式，只接受 `Authorization: Bearer <token>`；
+- `AUTH_MODE=local`：开发模式，接受 `X-User-Id` / `X-Operator-Id`；当请求带有
+  Bearer 时也会校验令牌，不用于生产。
+
+M6 已在此之上增加账号、密码登录、刷新 Cookie 和浏览器会话恢复，见
+[M6 文档](m6-authentication.md)。
 
 签名令牌包含：
 
@@ -119,20 +123,20 @@ returns-2026.1
 `.env.example` 已包含：
 
 ```dotenv
-AUTH_MODE=local
+APP_ENV=development
+AUTH_MODE=signed
 PRINCIPAL_SIGNING_SECRET=
+ACCESS_TOKEN_TTL_SECONDS=900
+REFRESH_TOKEN_TTL_DAYS=7
+REFRESH_COOKIE_SECURE=false
 LOCAL_TENANT_ID=demo
 PAYMENT_CALLBACK_SECRET=
 USER_RATE_LIMIT=60
 OPERATOR_RATE_LIMIT=180
+AUTH_RATE_LIMIT=30
 RATE_LIMIT_WINDOW_SECONDS=60
 ```
 
-浏览器使用签名模式时，可在本地存储设置：
-
-```text
-shopcare-user-token
-shopcare-operator-token
-```
-
-存在令牌时前端发送 Bearer Token；不存在时回退到本地演示请求头。
+M6 起浏览器不再从本地存储手工读取令牌。登录接口返回短期访问令牌，刷新令牌保存在
+`HttpOnly` Cookie 中；页面刷新时前端自动调用刷新接口。生产环境会拒绝缺少签名密钥、
+非 `signed` 模式或未启用安全 Cookie 的配置。

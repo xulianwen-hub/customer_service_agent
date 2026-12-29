@@ -38,6 +38,11 @@ _M5_COLUMNS = {
     "after_sales_tickets": {"tenant_id", "policy_version"},
 }
 _M6_TABLES = {"user_notifications"}
+_M7_TABLES = {"auth_sessions"}
+_M7_COLUMNS = {
+    "users": {"email", "password_hash"},
+    "operators": {"email", "password_hash"},
+}
 
 
 def make_alembic_config(database_url: str | None = None) -> Config:
@@ -92,7 +97,18 @@ def upgrade_database(database_url: str | None = None) -> None:
             ) and all(
                 table_name in tables for table_name in _M5_COLUMNS
             )
-            if (
+            m7_columns_present = all(
+                required_columns
+                <= {
+                    column["name"]
+                    for column in inspector.get_columns(table_name)
+                }
+                for table_name, required_columns in _M7_COLUMNS.items()
+                if table_name in tables
+            ) and all(
+                table_name in tables for table_name in _M7_COLUMNS
+            )
+            m6_ready = (
                 _M6_TABLES <= tables
                 and _M5_TABLES <= tables
                 and m5_columns_present
@@ -102,8 +118,11 @@ def upgrade_database(database_url: str | None = None) -> None:
                 and _M3_TABLES <= tables
                 and _M1_TICKET_COLUMNS <= ticket_columns
                 and _M1_TABLES <= tables
-            ):
+            )
+            if m6_ready and _M7_TABLES <= tables and m7_columns_present:
                 command.stamp(config, "head")
+            elif m6_ready:
+                command.stamp(config, "0006_user_notifications")
             elif (
                 _M5_TABLES <= tables
                 and m5_columns_present

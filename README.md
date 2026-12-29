@@ -46,7 +46,7 @@
 已完成 Web API 和流式输出：
 
 - 提供普通 JSON 对话、SSE 流式对话，以及确认、取消和恢复接口；
-- 用户会话按 `X-User-Id` 隔离，客户端使用会话编号继续多轮对话；
+- 用户会话按登录身份隔离，客户端使用会话编号继续多轮对话；
 - API 使用异步 SQLite checkpointer，支持跨请求恢复等待确认的图；
 - 流式响应会发送逐 token 文本、工具进度、确认内容、完成状态和标准错误事件；
 - 对空消息、身份缺失、重复确认、无待确认操作和模型服务故障返回明确错误。
@@ -55,9 +55,18 @@
 
 - 冷峻科技型三栏界面：服务分类、流式对话、业务处理过程；
 - 工具调用会实时显示为执行节点，退货确认使用独立审批卡片；
-- 支持演示用户切换、场景快捷入口、确认恢复和新建会话；
+- 支持注册、登录、退出、场景快捷入口、确认恢复和新建会话；
 - 提供服务架构与用户安全保障说明；
 - 前端构建后由 FastAPI 同源托管，也可使用 Vite 独立开发。
+
+已完成真实登录与会话认证：
+
+- 客户可以注册、登录、刷新会话和退出，运营人员使用独立入口登录；
+- 密码使用 Argon2 哈希，访问令牌短时有效，刷新令牌使用 `HttpOnly` Cookie；
+- 前端访问令牌只保存在内存中，不写入 `localStorage`；
+- 客户与运营接口按主体类型严格隔离，生产环境禁止本地演示请求头；
+- 页面刷新后自动恢复登录，访问令牌过期时自动刷新一次；
+- 详细设计见 [M6：真实登录、会话刷新与权限边界](docs/m6-authentication.md)。
 
 ## 环境要求
 
@@ -94,6 +103,19 @@ python -m venv .venv
 .venv\Scripts\python.exe -m ruff check .
 ```
 
+## 演示账号
+
+本地种子数据包含以下账号，登录页也提供一键填入按钮：
+
+| 身份 | 邮箱 | 密码 |
+|---|---|---|
+| 客户 A | `demo-user-a@example.com` | `ShopCareDemo123!` |
+| 客户 B | `demo-user-b@example.com` | `ShopCareDemo123!` |
+| 售后客服 | `demo-agent@example.com` | `ShopCareAgent123!` |
+| 主管 | `demo-supervisor@example.com` | `ShopCareSupervisor123!` |
+
+这些账号只用于演示环境。运营人员不开放自助注册。
+
 ## Web API
 
 启动服务：
@@ -102,16 +124,41 @@ python -m venv .venv
 .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-浏览器可以打开 `http://127.0.0.1:8000/docs` 查看接口文档。
+浏览器可以打开 `http://127.0.0.1:8000/docs` 查看接口文档，或直接打开
+`http://127.0.0.1:8000` 使用登录页。
 
-API 通过 `X-User-Id` 请求头识别用户，不会默认使用演示用户。真实上线时应由登录鉴权中间件生成该值。
+API 使用 `Authorization: Bearer <access_token>` 认证。客户和运营人员分别登录；浏览器由
+登录页自动保存刷新 Cookie，不需要手工注入令牌。生产环境必须使用 `AUTH_MODE=signed`。
+
+客户登录示例：
+
+```powershell
+$baseUrl = "http://127.0.0.1:8000"
+$loginBody = @{
+  email = "demo-user-a@example.com"
+  password = "ShopCareDemo123!"
+} | ConvertTo-Json
+$login = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/auth/login" `
+  -ContentType "application/json; charset=utf-8" `
+  -Body $loginBody `
+  -SessionVariable authSession
+$headers = @{ Authorization = "Bearer $($login.access_token)" }
+```
+
+访问令牌约 15 分钟过期。浏览器会通过 `/api/auth/refresh` 自动续期；脚本可以携带登录时
+返回的 `access_token`，或在 401 后重新登录。其他认证接口：
+
+- 客户注册：`POST /api/auth/register`
+- 运营登录：`POST /api/auth/operator/login`
+- 刷新会话：`POST /api/auth/refresh`
+- 退出：`POST /api/auth/logout`
+- 当前用户：`GET /api/auth/me`
 
 普通 JSON 对话：
 
 ```powershell
-$headers = @{ "X-User-Id" = "demo-user-a" }
 $body = @{ message = "我的订单到哪了？" } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/chat" `
+Invoke-RestMethod -Method Post -Uri "$baseUrl/api/chat" `
   -Headers $headers -ContentType "application/json; charset=utf-8" -Body $body
 ```
 
@@ -121,7 +168,7 @@ SSE 流式对话：
 
 ```powershell
 curl.exe -N -X POST "http://127.0.0.1:8000/api/chat/stream" `
-  -H "X-User-Id: demo-user-a" `
+  -H "Authorization: Bearer $($login.access_token)" `
   -H "Content-Type: application/json" `
   --data-raw '{"message":"你们支持七天无理由退货吗？"}'
 ```
@@ -174,10 +221,12 @@ cd ..
 .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-之后直接打开 `http://127.0.0.1:8000`，FastAPI 会托管构建后的前端。
+之后直接打开 `http://127.0.0.1:8000`，FastAPI 会托管构建后的前端。首次打开会进入
+登录页，可选择演示客户账号登录；运营入口在 `/ops`。
 
 关键界面截图：
 
+- [登录页](docs/screenshots/console-login.png)
 - [控制台首屏](docs/screenshots/console-home.png)
 - [服务分类与主动提问](docs/screenshots/console-return-empty.png)
 - [用户咨询与服务处理过程](docs/screenshots/console-chinese.png)
@@ -190,7 +239,7 @@ cd ..
 .\scripts\start_demo.ps1
 ```
 
-也可以在资源管理器中直接双击项目根目录的 `启动售后客服.cmd`。启动器会完成环境检查、数据重置、服务启动和浏览器打开，成功后自动关闭窗口，服务在后台运行。再次双击会自动停止旧服务、重置数据并重新启动。
+也可以在资源管理器中直接双击项目根目录的 `启动售后客服.cmd`。启动器会完成环境检查、数据重置、服务启动和浏览器打开，成功后自动关闭窗口，服务在后台运行。打开后先在登录页选择演示账号登录。再次双击会自动停止旧服务、重置数据并重新启动。
 
 手动停止后台服务：
 
@@ -247,14 +296,15 @@ cd ..
 | 路径 | 内容 |
 |---|---|
 | `app/agent/` | LangGraph、state、提示词、工具、确认约定和记忆 |
-| `app/api/` | HTTP 请求模型、会话服务和 SSE 协议 |
-| `app/services/` | 订单、物流、退货资格、幂等工单和转人工 |
-| `app/models/` | SQLAlchemy 数据模型 |
+| `app/api/` | HTTP 路由、认证接口、会话服务和 SSE 协议 |
+| `app/services/` | 账号认证、订单、物流、退货资格、幂等工单、运营和转人工 |
+| `app/models/` | SQLAlchemy 数据模型，包括登录会话 |
 | `app/schemas/` | 业务层返回结构 |
-| `frontend/` | React、TypeScript 和 Vite 控制台 |
+| `frontend/` | React、TypeScript、登录界面和 Vite 控制台 |
 | `eval/` | 40 条评测用例和评测脚本 |
-| `scripts/` | 命令行对话与演示数据脚本 |
-| `tests/` | 业务、Agent、API、SSE 和评测测试 |
+| `scripts/` | 命令行对话、演示数据与启动脚本 |
+| `tests/` | 认证、业务、Agent、API、SSE、迁移和评测测试 |
 | `docs/screenshots/` | README 展示截图 |
+| `docs/m6-authentication.md` | 登录、刷新 Cookie、角色隔离与演示账号 |
 | `docs/demo-runbook.md` | 面试投屏演示流程与故障预案 |
 

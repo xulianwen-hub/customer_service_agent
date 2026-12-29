@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { useRequiredAuth } from "./auth/AuthProvider";
 import {
   getOpsTicket,
   listDeadLetters,
@@ -47,9 +48,9 @@ function money(cents: number, currency: string): string {
 }
 
 export default function OpsApp() {
-  const [operatorId, setOperatorId] = useState(
-    () => window.localStorage.getItem("shopcare-operator-id") ?? "demo-operator-1",
-  );
+  const { principal, logout } = useRequiredAuth();
+  const isSupervisor = principal.roles.includes("SUPERVISOR");
+  const roleLabel = isSupervisor ? "主管" : "售后客服";
   const [statusFilter, setStatusFilter] = useState("");
   const [assignedToMe, setAssignedToMe] = useState(false);
   const [tickets, setTickets] = useState<OpsTicketSummary[]>([]);
@@ -68,7 +69,7 @@ export default function OpsApp() {
   async function loadTickets(): Promise<void> {
     try {
       setTickets(
-        await listOpsTickets(operatorId, {
+        await listOpsTickets({
           status: statusFilter,
           assignedToMe,
         }),
@@ -82,7 +83,7 @@ export default function OpsApp() {
 
   async function loadDeadLetters(): Promise<void> {
     try {
-      setDeadLetters(await listDeadLetters(operatorId));
+      setDeadLetters(await listDeadLetters());
     } catch {
       setDeadLetters([]);
     }
@@ -90,7 +91,7 @@ export default function OpsApp() {
 
   async function loadDetail(ticketNo: string): Promise<void> {
     try {
-      const next = await getOpsTicket(operatorId, ticketNo);
+      const next = await getOpsTicket(ticketNo);
       setDetail(next);
     } catch (caught) {
       setDetail(null);
@@ -101,10 +102,9 @@ export default function OpsApp() {
   }
 
   useEffect(() => {
-    window.localStorage.setItem("shopcare-operator-id", operatorId);
     void loadTickets();
     void loadDeadLetters();
-  }, [operatorId, statusFilter, assignedToMe]);
+  }, [statusFilter, assignedToMe]);
 
   async function chooseTicket(ticketNo: string): Promise<void> {
     setSelectedTicketNo(ticketNo);
@@ -125,7 +125,6 @@ export default function OpsApp() {
     setMessage(null);
     try {
       const result = await runOpsCommand(
-        operatorId,
         selectedTicketNo,
         suffix,
         idempotencyKey(),
@@ -161,7 +160,7 @@ export default function OpsApp() {
     setError(null);
     setMessage(null);
     try {
-      const event = await requeueDeadLetter(operatorId, eventId);
+      const event = await requeueDeadLetter(eventId);
       setMessage(
         `${event.event_id} 已重新进入队列，累计重投 ${event.requeue_count} 次。`,
       );
@@ -175,10 +174,10 @@ export default function OpsApp() {
     }
   }
 
-  const assignedToCurrent = detail?.assigned_operator_id === operatorId;
+  const assignedToCurrent = detail?.assigned_operator_id === principal.id;
   const canRelease =
     detail?.assigned_operator_id != null &&
-    (assignedToCurrent || operatorId === "demo-supervisor");
+    (assignedToCurrent || isSupervisor);
 
   return (
     <div className="ops-shell">
@@ -187,13 +186,17 @@ export default function OpsApp() {
           <span className="ops-kicker">SHOPCARE OPERATIONS</span>
           <h1>售后退货工作台</h1>
         </div>
-        <label className="ops-operator">
-          操作人员
-          <input
-            onChange={(event) => setOperatorId(event.target.value)}
-            value={operatorId}
-          />
-        </label>
+        <div className="ops-operator">
+          <span className="ops-operator-name">{principal.display_name}</span>
+          <small>{roleLabel}</small>
+          <button
+            className="ops-logout"
+            onClick={() => void logout()}
+            type="button"
+          >
+            退出
+          </button>
+        </div>
         <a href="/">返回用户客服</a>
       </header>
 
@@ -257,7 +260,7 @@ export default function OpsApp() {
                     {event.event_type} · 已尝试 {event.attempt_count}/
                     {event.max_attempts} 次 · {event.last_error}
                   </span>
-                  {operatorId === "demo-supervisor" ? (
+                  {isSupervisor ? (
                     <button
                       disabled={busy}
                       onClick={() => void requeue(event.event_id)}

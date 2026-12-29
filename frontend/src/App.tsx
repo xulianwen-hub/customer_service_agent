@@ -6,6 +6,7 @@ import {
   markNotificationRead,
   streamChat,
 } from "./api";
+import { useRequiredAuth } from "./auth/AuthProvider";
 import { Icon } from "./Icon";
 import type {
   AppPhase,
@@ -13,7 +14,6 @@ import type {
   ConfirmationPayload,
   AgentCapability,
   TraceStep,
-  UserId,
 } from "./types";
 
 const CAPABILITIES: AgentCapability[] = [
@@ -247,7 +247,7 @@ function ConfirmationCard({
 }
 
 export default function App() {
-  const [userId, setUserId] = useState<UserId>("demo-user-a");
+  const { principal, logout } = useRequiredAuth();
   const [sessions, setSessions] = useState<
     Record<string, ConversationSession>
   >({});
@@ -313,10 +313,7 @@ export default function App() {
     const controller = new AbortController();
     async function pollNotifications() {
       try {
-        const notifications = await listUnreadNotifications(
-          userId,
-          controller.signal,
-        );
+        const notifications = await listUnreadNotifications(controller.signal);
         for (const notification of notifications) {
           if (seenNotifications.current.has(notification.notification_id)) {
             continue;
@@ -334,10 +331,9 @@ export default function App() {
               },
             ],
           }));
-          void markNotificationRead(
-            userId,
-            notification.notification_id,
-          ).catch(() => undefined);
+          void markNotificationRead(notification.notification_id).catch(
+            () => undefined,
+          );
         }
       } catch (caught) {
         if (caught instanceof DOMException && caught.name === "AbortError") {
@@ -354,7 +350,7 @@ export default function App() {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [userId]);
+  }, [principal.id]);
 
   function resetCurrentConversation() {
     abortControllers.current[activeSessionKey]?.abort();
@@ -373,23 +369,6 @@ export default function App() {
       error: null,
       phase: session.phase === "error" ? "idle" : session.phase,
     }));
-  }
-
-  function resetAllConversations() {
-    Object.values(abortControllers.current).forEach((controller) =>
-      controller.abort(),
-    );
-    abortControllers.current = {};
-    setSessions({});
-    setPendingExample(null);
-  }
-
-  function selectUser(nextUser: UserId) {
-    if (nextUser === userId) {
-      return;
-    }
-    setUserId(nextUser);
-    resetAllConversations();
   }
 
   function applyStreamEvent(
@@ -549,7 +528,6 @@ export default function App() {
       await streamChat({
         path,
         body,
-        userId,
         signal: controller.signal,
         onEvent: ({ name, data }) => {
           if (name === "error") {
@@ -782,28 +760,23 @@ export default function App() {
           <div className="identity-card">
             <div className="identity-label">当前用户</div>
             <div className="identity-person">
-              <div className="avatar">{userId === "demo-user-a" ? "A" : "B"}</div>
+              <div className="avatar">
+                {principal.display_name.trim().slice(0, 1).toUpperCase() || "客"}
+              </div>
               <div>
-                <div className="identity-name">
-                  {userId === "demo-user-a" ? "用户 A" : "用户 B"}
+                <div className="identity-name">{principal.display_name}</div>
+                <div className="identity-meta">
+                  {principal.email ?? "已登录客户"}
                 </div>
-                <div className="identity-meta">订单数据独立隔离</div>
               </div>
             </div>
-            <div className="identity-switch">
-              <button
-                className={userId === "demo-user-a" ? "selected" : ""}
-                onClick={() => selectUser("demo-user-a")}
-              >
-                用户 A
-              </button>
-              <button
-                className={userId === "demo-user-b" ? "selected" : ""}
-                onClick={() => selectUser("demo-user-b")}
-              >
-                用户 B
-              </button>
-            </div>
+            <button
+              className="auth-logout"
+              onClick={() => void logout()}
+              type="button"
+            >
+              退出登录
+            </button>
           </div>
         </aside>
 

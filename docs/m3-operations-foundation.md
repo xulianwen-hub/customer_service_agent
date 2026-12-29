@@ -2,6 +2,10 @@
 
 本文记录 M3 的数据模型、业务服务和最小工作台。
 
+> 后续 M6 增加了真实登录、运营登录和会话刷新。本文件中的 `X-Operator-Id` 示例只适用于
+> `AUTH_MODE=local` 的本地开发模式；默认和正式环境使用 `Authorization: Bearer`。
+> 详见 [M6 文档](m6-authentication.md)。
+
 ## 第一阶段：数据模型
 
 迁移 `0003_after_sales_operations` 增加：

@@ -1,5 +1,3 @@
-export type UserId = "demo-user-a" | "demo-user-b";
-
 export type AppPhase =
   | "idle"
   | "streaming"

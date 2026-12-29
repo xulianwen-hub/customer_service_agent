@@ -8,13 +8,18 @@ from app.db import Base, UTCDateTime
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (Index("ix_users_tenant", "tenant_id"),)
+    __table_args__ = (
+        Index("ix_users_tenant", "tenant_id"),
+        Index("ix_users_email", "email", unique=True),
+    )
     user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(
         ForeignKey("tenants.tenant_id"),
         server_default="demo",
     )
     display_name: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
 

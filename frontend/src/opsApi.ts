@@ -1,3 +1,5 @@
+import { authorizedFetch } from "./auth/authClient";
+
 export interface OpsTicketSummary {
   ticket_no: string;
   order_id: string;
@@ -114,21 +116,14 @@ export class OpsApiError extends Error {
 
 async function request<T>(
   path: string,
-  operatorId: string,
   options: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
-  const accessToken = window.localStorage.getItem("shopcare-operator-token");
-  if (accessToken) {
-    headers.set("Authorization", `Bearer ${accessToken}`);
-  } else {
-    headers.set("X-Operator-Id", operatorId);
-  }
   if (options.body) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(path, {
+  const response = await authorizedFetch("operator", path, {
     ...options,
     headers,
   });
@@ -149,13 +144,10 @@ async function request<T>(
   return payload as T;
 }
 
-export async function listOpsTickets(
-  operatorId: string,
-  filters: {
-    status: string;
-    assignedToMe: boolean;
-  },
-): Promise<OpsTicketSummary[]> {
+export async function listOpsTickets(filters: {
+  status: string;
+  assignedToMe: boolean;
+}): Promise<OpsTicketSummary[]> {
   const params = new URLSearchParams();
   if (filters.status) {
     params.set("status", filters.status);
@@ -167,23 +159,17 @@ export async function listOpsTickets(
   const query = queryString ? `?${queryString}` : "";
   const response = await request<{ tickets: OpsTicketSummary[] }>(
     `/api/ops/returns${query}`,
-    operatorId,
   );
   return response.tickets;
 }
 
-export function getOpsTicket(
-  operatorId: string,
-  ticketNo: string,
-): Promise<OpsTicketDetail> {
+export function getOpsTicket(ticketNo: string): Promise<OpsTicketDetail> {
   return request<OpsTicketDetail>(
     `/api/ops/returns/${encodeURIComponent(ticketNo)}`,
-    operatorId,
   );
 }
 
 export function runOpsCommand(
-  operatorId: string,
   ticketNo: string,
   suffix: string,
   idempotencyKey: string,
@@ -191,7 +177,6 @@ export function runOpsCommand(
 ): Promise<OpsCommandResult> {
   return request<OpsCommandResult>(
     `/api/ops/returns/${encodeURIComponent(ticketNo)}/${suffix}`,
-    operatorId,
     {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
@@ -200,23 +185,16 @@ export function runOpsCommand(
   );
 }
 
-export async function listDeadLetters(
-  operatorId: string,
-): Promise<OpsOutboxEvent[]> {
+export async function listDeadLetters(): Promise<OpsOutboxEvent[]> {
   const response = await request<{ events: OpsOutboxEvent[] }>(
     "/api/ops/reliability/outbox?status=DEAD_LETTER",
-    operatorId,
   );
   return response.events;
 }
 
-export function requeueDeadLetter(
-  operatorId: string,
-  eventId: string,
-): Promise<OpsOutboxEvent> {
+export function requeueDeadLetter(eventId: string): Promise<OpsOutboxEvent> {
   return request<OpsOutboxEvent>(
     `/api/ops/reliability/outbox/${encodeURIComponent(eventId)}/requeue`,
-    operatorId,
     { method: "POST" },
   );
 }

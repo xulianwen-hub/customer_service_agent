@@ -23,6 +23,8 @@ CheckStatus = Literal["ok", "warn", "error"]
 
 _REQUIRED_MODULES = (
     "aiosqlite",
+    "argon2",
+    "email_validator",
     "fastapi",
     "langchain_openai",
     "langgraph",

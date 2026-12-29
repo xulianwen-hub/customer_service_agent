@@ -27,7 +27,7 @@ def test_reset_rebuilds_clean_business_data_and_removes_checkpoints(tmp_path) ->
     assert not (tmp_path / "checkpoints.db-wal").exists()
     assert unrelated_file.read_text(encoding="utf-8") == "do not delete"
     assert database_revision(f"sqlite:///{database_path.as_posix()}") == (
-        "0006_user_notifications"
+        "0007_authentication"
     )
 
     engine = create_sqlite_engine(f"sqlite:///{database_path.as_posix()}")

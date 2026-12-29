@@ -1,8 +1,12 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEVELOPMENT_PRINCIPAL_SIGNING_SECRET = (
+    "shopcare-development-only-signing-secret-not-for-production"
+)
 
 
 class Settings(BaseSettings):
@@ -18,12 +22,40 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-flash"
     payment_callback_secret: str = ""
     outbox_poll_interval_seconds: float = 0.5
-    auth_mode: str = "local"
+
+    app_env: Literal["development", "production"] = "development"
+    auth_mode: Literal["local", "signed"] = "signed"
     principal_signing_secret: str = ""
+    access_token_ttl_seconds: int = 900
+    refresh_token_ttl_days: int = 7
+    refresh_cookie_secure: bool = False
     local_tenant_id: str = "demo"
     user_rate_limit: int = 60
     operator_rate_limit: int = 180
+    auth_rate_limit: int = 30
     rate_limit_window_seconds: int = 60
+
+    @property
+    def refresh_token_ttl_seconds(self) -> int:
+        return self.refresh_token_ttl_days * 24 * 60 * 60
+
+    def resolved_principal_signing_secret(self) -> str:
+        """Return the configured secret, with a development-only fallback."""
+        if self.principal_signing_secret.strip():
+            return self.principal_signing_secret
+        if self.app_env == "production":
+            raise RuntimeError("PRINCIPAL_SIGNING_SECRET is required in production")
+        return DEVELOPMENT_PRINCIPAL_SIGNING_SECRET
+
+    def validate_runtime_security(self) -> None:
+        """Refuse to start with an insecure production configuration."""
+        if self.app_env != "production":
+            return
+        if self.auth_mode != "signed":
+            raise RuntimeError("Production requires AUTH_MODE=signed")
+        self.resolved_principal_signing_secret()
+        if not self.refresh_cookie_secure:
+            raise RuntimeError("Production requires REFRESH_COOKIE_SECURE=true")
 
 
 settings = Settings()

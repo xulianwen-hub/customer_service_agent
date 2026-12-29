@@ -14,7 +14,7 @@ def test_empty_database_upgrades_to_the_workflow_schema(tmp_path: Path) -> None:
     command.upgrade(config, "head")
     command.check(config)
 
-    assert database_revision(url) == "0006_user_notifications"
+    assert database_revision(url) == "0007_authentication"
     engine = create_engine(url)
     try:
         inspector = inspect(engine)
@@ -22,6 +22,15 @@ def test_empty_database_upgrades_to_the_workflow_schema(tmp_path: Path) -> None:
         ticket_columns = {
             column["name"]
             for column in inspector.get_columns("after_sales_tickets")
+        }
+        user_columns = {
+            column["name"] for column in inspector.get_columns("users")
+        }
+        operator_columns = {
+            column["name"] for column in inspector.get_columns("operators")
+        }
+        auth_session_columns = {
+            column["name"] for column in inspector.get_columns("auth_sessions")
         }
     finally:
         engine.dispose()
@@ -41,6 +50,7 @@ def test_empty_database_upgrades_to_the_workflow_schema(tmp_path: Path) -> None:
         "provider_callback_events",
         "tenants",
         "user_notifications",
+        "auth_sessions",
     } <= tables
     assert {
         "approved_at",
@@ -52,6 +62,18 @@ def test_empty_database_upgrades_to_the_workflow_schema(tmp_path: Path) -> None:
         "tenant_id",
         "policy_version",
     } <= ticket_columns
+    assert {"email", "password_hash"} <= user_columns
+    assert {"email", "password_hash"} <= operator_columns
+    assert {
+        "session_id",
+        "principal_type",
+        "subject_id",
+        "tenant_id",
+        "token_hash",
+        "expires_at",
+        "revoked_at",
+        "created_at",
+    } <= auth_session_columns
     engine = create_engine(url)
     try:
         attempt_columns = {
@@ -79,7 +101,41 @@ def test_m1_migration_can_be_downgraded_and_reapplied(tmp_path: Path) -> None:
         engine.dispose()
 
     command.upgrade(config, "head")
-    assert database_revision(url) == "0006_user_notifications"
+    assert database_revision(url) == "0007_authentication"
+
+
+def test_pre_auth_database_is_stamped_at_the_previous_revision(
+    tmp_path: Path,
+) -> None:
+    database = tmp_path / "before-auth.db"
+    url = f"sqlite:///{database.as_posix()}"
+    config = make_alembic_config(url)
+    command.upgrade(config, "0006_user_notifications")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users (user_id, display_name, created_at, tenant_id) "
+                    "VALUES ('kept-user', 'Kept user', '2026-01-01 00:00:00', 'demo')"
+                )
+            )
+            connection.execute(text("DELETE FROM alembic_version"))
+    finally:
+        engine.dispose()
+
+    upgrade_database(url)
+
+    assert database_revision(url) == "0007_authentication"
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            display_name = connection.scalar(
+                text("SELECT display_name FROM users WHERE user_id = 'kept-user'")
+            )
+    finally:
+        engine.dispose()
+    assert display_name == "Kept user"
 
 
 def test_pre_alembic_database_is_stamped_then_upgraded_without_data_loss(
@@ -104,7 +160,7 @@ def test_pre_alembic_database_is_stamped_then_upgraded_without_data_loss(
 
     upgrade_database(url)
 
-    assert database_revision(url) == "0006_user_notifications"
+    assert database_revision(url) == "0007_authentication"
     engine = create_engine(url)
     try:
         with engine.connect() as connection:

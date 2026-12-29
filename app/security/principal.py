@@ -129,7 +129,7 @@ class PrincipalAuthenticator:
         self._local_tenant_id = local_tenant_id
         self._codec = (
             SignedPrincipalCodec(signing_secret)
-            if mode == "signed"
+            if signing_secret
             else None
         )
 
@@ -140,11 +140,19 @@ class PrincipalAuthenticator:
         expected_type: PrincipalType,
     ) -> Principal:
         normalized_headers = {key.lower(): value for key, value in headers.items()}
+        authorization = normalized_headers.get("authorization", "")
         if self._mode == "signed":
-            authorization = normalized_headers.get("authorization", "")
             if not authorization.startswith("Bearer "):
                 raise PrincipalAuthenticationError("Bearer token is required")
             assert self._codec is not None
+            return self._codec.verify(
+                authorization.removeprefix("Bearer ").strip(),
+                expected_type=expected_type,
+            )
+
+        if authorization:
+            if not authorization.startswith("Bearer ") or self._codec is None:
+                raise PrincipalAuthenticationError("Invalid bearer token")
             return self._codec.verify(
                 authorization.removeprefix("Bearer ").strip(),
                 expected_type=expected_type,

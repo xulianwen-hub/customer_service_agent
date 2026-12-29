@@ -21,6 +21,7 @@ class Operator(Base):
     __tablename__ = "operators"
     __table_args__ = (
         Index("ix_operators_tenant", "tenant_id"),
+        Index("ix_operators_email", "email", unique=True),
         CheckConstraint(
             "role IN ('AFTER_SALES_AGENT', 'SUPERVISOR')",
             name="ck_operators_role",
@@ -33,6 +34,8 @@ class Operator(Base):
         server_default="demo",
     )
     display_name: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(32))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)

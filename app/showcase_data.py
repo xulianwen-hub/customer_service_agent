@@ -10,6 +10,15 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.models import LogisticsEvent, Operator, Order, OrderItem, Product, Tenant, User
+from app.security.passwords import hash_password
+
+DEMO_USER_A_EMAIL = "demo-user-a@example.com"
+DEMO_USER_B_EMAIL = "demo-user-b@example.com"
+DEMO_AGENT_EMAIL = "demo-agent@example.com"
+DEMO_SUPERVISOR_EMAIL = "demo-supervisor@example.com"
+DEMO_CUSTOMER_PASSWORD = "ShopCareDemo123!"
+DEMO_AGENT_PASSWORD = "ShopCareAgent123!"
+DEMO_SUPERVISOR_PASSWORD = "ShopCareSupervisor123!"
 
 
 def _make_order(
@@ -70,6 +79,10 @@ def seed_showcase_data(
     if now is None:
         now = datetime.now(UTC)
 
+    customer_password_hash = hash_password(DEMO_CUSTOMER_PASSWORD)
+    agent_password_hash = hash_password(DEMO_AGENT_PASSWORD)
+    supervisor_password_hash = hash_password(DEMO_SUPERVISOR_PASSWORD)
+
     with session_factory() as session:
         if session.get(Tenant, "demo") is None:
             session.add(
@@ -83,11 +96,25 @@ def seed_showcase_data(
             session.flush()
         session.add_all(
             [
-                User(user_id="demo-user-a", display_name="用户 A", created_at=now),
-                User(user_id="demo-user-b", display_name="用户 B", created_at=now),
+                User(
+                    user_id="demo-user-a",
+                    display_name="用户 A",
+                    email=DEMO_USER_A_EMAIL,
+                    password_hash=customer_password_hash,
+                    created_at=now,
+                ),
+                User(
+                    user_id="demo-user-b",
+                    display_name="用户 B",
+                    email=DEMO_USER_B_EMAIL,
+                    password_hash=customer_password_hash,
+                    created_at=now,
+                ),
                 Operator(
                     operator_id="demo-operator-1",
                     display_name="演示客服",
+                    email=DEMO_AGENT_EMAIL,
+                    password_hash=agent_password_hash,
                     role="AFTER_SALES_AGENT",
                     is_active=True,
                     created_at=now,
@@ -95,6 +122,8 @@ def seed_showcase_data(
                 Operator(
                     operator_id="demo-supervisor",
                     display_name="演示主管",
+                    email=DEMO_SUPERVISOR_EMAIL,
+                    password_hash=supervisor_password_hash,
                     role="SUPERVISOR",
                     is_active=True,
                     created_at=now,

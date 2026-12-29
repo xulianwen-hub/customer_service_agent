@@ -16,6 +16,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from app.agent.graph import build_graph
 from app.agent.model import make_model
+from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.integrations import router as integrations_router
 from app.api.notifications import router as notifications_router
@@ -29,9 +30,14 @@ from app.core.config import PROJECT_ROOT, settings
 from app.db import SessionFactory
 from app.integrations.sandbox_adapters import SandboxPaymentAdapter
 from app.observability import MetricsRegistry
-from app.security.principal import PrincipalAuthenticationError, PrincipalAuthenticator
+from app.security.principal import (
+    PrincipalAuthenticationError,
+    PrincipalAuthenticator,
+    SignedPrincipalCodec,
+)
 from app.security.rate_limit import InMemoryRateLimiter, RateLimitExceeded
 from app.security.redaction import redact_mapping
+from app.services.auth import AuthError, AuthService
 from app.services.exceptions import (
     AfterSalesConcurrentUpdateError,
     AfterSalesFactMissingError,
@@ -68,6 +74,7 @@ def create_app(
     outbox_recovery_service: OutboxRecoveryService | None = None,
     notification_service: UserNotificationService | None = None,
     principal_authenticator: PrincipalAuthenticator | None = None,
+    auth_service: AuthService | None = None,
     rate_limiter: InMemoryRateLimiter | None = None,
     metrics_registry: MetricsRegistry | None = None,
     start_outbox_worker: bool = True,
@@ -83,9 +90,12 @@ def create_app(
         recovery = outbox_recovery_service
         notification = notification_service
         worker_task: asyncio.Task | None = None
+        settings.validate_runtime_security()
+        signing_secret = settings.resolved_principal_signing_secret()
+        token_codec = SignedPrincipalCodec(signing_secret)
         authenticator = principal_authenticator or PrincipalAuthenticator(
             mode=settings.auth_mode,
-            signing_secret=settings.principal_signing_secret,
+            signing_secret=signing_secret,
             local_tenant_id=settings.local_tenant_id,
         )
         limiter = rate_limiter or InMemoryRateLimiter(SystemClock())
@@ -94,12 +104,25 @@ def create_app(
         application.state.rate_limiter = limiter
         application.state.metrics_registry = metrics
 
+        def build_auth_service(commerce: LocalCommerceService | None) -> AuthService:
+            if auth_service is not None:
+                return auth_service
+            return AuthService(
+                getattr(commerce, "_session_factory", SessionFactory),
+                SystemClock(),
+                token_codec,
+                access_token_ttl_seconds=settings.access_token_ttl_seconds,
+                refresh_token_ttl_days=settings.refresh_token_ttl_days,
+                tenant_id=settings.local_tenant_id,
+            )
+
         if chat_service is not None:
             application.state.chat_service = chat_service
             application.state.commerce_service = commerce_service
             application.state.operations_service = operations_service
             application.state.payment_callback_service = callback
             application.state.outbox_recovery_service = recovery
+            application.state.auth_service = build_auth_service(commerce_service)
             application.state.notification_service = notification or (
                 UserNotificationService(
                     getattr(commerce_service, "_session_factory", SessionFactory),
@@ -125,6 +148,7 @@ def create_app(
                 else LocalCommerceService(SessionFactory, SystemClock())
             )
         application.state.commerce_service = commerce
+        application.state.auth_service = build_auth_service(commerce)
         application.state.operations_service = operations_service or (
             AfterSalesOperationsService(
                 SessionFactory,
@@ -164,6 +188,7 @@ def create_app(
             await asyncio.gather(worker_task, return_exceptions=True)
 
     app = FastAPI(title="ShopCare Agent", version="0.1.0", lifespan=lifespan)
+    app.include_router(auth_router)
     app.include_router(chat_router)
     app.include_router(returns_router)
     app.include_router(ops_router)
@@ -226,6 +251,20 @@ def create_app(
                 "error": {
                     "code": "authentication_required",
                     "message": str(error),
+                }
+            },
+        )
+
+    @app.exception_handler(AuthError)
+    async def handle_auth_error(
+        _request: Request, error: AuthError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=error.status_code,
+            content={
+                "error": {
+                    "code": error.code,
+                    "message": error.message,
                 }
             },
         )

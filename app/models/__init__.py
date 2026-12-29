@@ -4,6 +4,7 @@ from app.models.after_sales import (
     RefundRecord,
     ReturnShipment,
 )
+from app.models.auth import AuthSession
 from app.models.commerce import (
     AfterSalesTicket,
     HandoffRequest,
@@ -29,6 +30,7 @@ __all__ = [
     "AfterSalesNote",
     "AfterSalesReview",
     "AfterSalesTicket",
+    "AuthSession",
     "HandoffRequest",
     "InspectionRecord",
     "LogisticsEvent",
