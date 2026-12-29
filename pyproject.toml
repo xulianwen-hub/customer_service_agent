@@ -39,6 +39,9 @@ include = ["app*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+    "postgres: integration test that requires a disposable PostgreSQL database",
+]
 
 [tool.ruff]
 target-version = "py312"

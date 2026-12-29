@@ -88,9 +88,17 @@
 - 用户可在通知中心和退货详情看到最终退款结果；
 - 详细设计见 [M8：运营闭环收尾与终态通知](docs/m8-operations-closeout.md)。
 
+已完成自动化测试与持续集成：
+
+- 前端已有 12 条 Vitest/Testing Library 单元与组件测试；
+- Playwright 在真实浏览器中自动走通客户退货、运营处理和用户通知；
+- PostgreSQL 上执行 Alembic 迁移和核心 API 集成测试；
+- GitHub Actions 同时检查后端、前端、E2E 和 PostgreSQL；
+- 详细设计见 [M9：自动化测试与 CI](docs/m9-testing-and-ci.md)。
+
 ## 环境要求
 
-Python 3.12 或更高版本。接入模型需要能够访问 DeepSeek 接口。前端开发需要 Node.js 20 或更高版本。
+Python 3.12 或更高版本。接入模型需要能够访问 DeepSeek 接口。前端开发需要 Node.js 20 或更高版本。浏览器 E2E 测试需要本机安装 Google Chrome；PostgreSQL 集成测试需要可用的 PostgreSQL 和 `psycopg`。
 
 ## 安装与运行
 
@@ -122,6 +130,26 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pytest
 .venv\Scripts\python.exe -m ruff check .
 ```
+
+前端单元测试和浏览器 E2E：
+
+```powershell
+cd frontend
+npm test
+npm run test:e2e
+```
+
+`test:e2e` 会先构建前端、启动一套独立的临时数据库，再运行 Playwright。它不会调用真实 DeepSeek 接口。
+
+PostgreSQL 迁移和 API 集成测试：
+
+```powershell
+.venv\Scripts\python.exe -m pip install -e ".[dev,postgres]"
+$env:SHOPCARE_TEST_DATABASE_URL = "postgresql+psycopg://shopcare:shopcare@127.0.0.1:5432/shopcare_test"
+.venv\Scripts\python.exe -m pytest tests/integration/test_postgres_api.py -m postgres
+```
+
+未配置测试数据库时，这两个 PostgreSQL 用例会自动跳过。
 
 ## 演示账号
 
@@ -346,12 +374,15 @@ cd ..
 | `app/models/` | SQLAlchemy 数据模型，包括登录会话 |
 | `app/schemas/` | 业务层返回结构 |
 | `frontend/` | React、TypeScript、客户门户、登录界面和智能客服 |
+| `frontend/e2e/` | Playwright 浏览器完整流程测试 |
 | `eval/` | 40 条评测用例和评测脚本 |
-| `scripts/` | 命令行对话、演示数据与启动脚本 |
+| `scripts/` | 命令行对话、演示数据、启动脚本和 E2E 测试服务 |
 | `tests/` | 认证、业务、Agent、API、SSE、迁移和评测测试 |
+| `tests/integration/` | PostgreSQL 迁移与 API 集成测试 |
 | `docs/screenshots/` | README 展示截图 |
 | `docs/m6-authentication.md` | 登录、刷新 Cookie、角色隔离与演示账号 |
 | `docs/m7-customer-self-service.md` | 订单、物流、自助退货、通知和演示订单 |
 | `docs/m8-operations-closeout.md` | 运营完整链路、终态通知和异步退款刷新 |
+| `docs/m9-testing-and-ci.md` | 前端测试、Playwright E2E、PostgreSQL 和 CI |
 | `docs/demo-runbook.md` | 面试投屏演示流程与故障预案 |
 
