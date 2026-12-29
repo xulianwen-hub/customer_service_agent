@@ -1,9 +1,106 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 CONVERSATION_ID_PATTERN = r"^[A-Za-z0-9_-]{1,48}$"
+ORDER_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
+
+
+class OrderItemSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_item_id: str
+    product_name: str
+    quantity: int
+
+
+class OrderSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: str
+    status: str
+    ordered_at: datetime
+    item_count: int
+    total_quantity: int
+    items: list[OrderItemSummaryResponse]
+
+
+class OrderListResponse(BaseModel):
+    orders: list[OrderSummaryResponse]
+
+
+class OrderItemDetailResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_item_id: str
+    sku_id: str
+    product_name: str
+    quantity: int
+    unit_price_cents: int
+    returned_quantity: int
+
+
+class OrderDetailResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: str
+    status: str
+    ordered_at: datetime
+    paid_at: datetime | None
+    shipped_at: datetime | None
+    delivered_at: datetime | None
+    items: list[OrderItemDetailResponse]
+
+
+class LogisticsEventResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    status: str
+    location: str
+    description: str
+    occurred_at: datetime
+
+
+class LogisticsResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: str
+    current_status: str
+    events: list[LogisticsEventResponse]
+
+
+class ReturnEligibilityResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    eligible: bool
+    code: str
+    reason: str
+    max_returnable_quantity: int
+    deadline: datetime | None
+
+
+class ReturnCreateRequest(BaseModel):
+    order_id: str = Field(
+        min_length=1,
+        max_length=64,
+        pattern=ORDER_ID_PATTERN,
+    )
+    order_item_id: str = Field(
+        min_length=1,
+        max_length=64,
+        pattern=ORDER_ID_PATTERN,
+    )
+    quantity: int = Field(ge=1, le=1000)
+    reason: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def reason_must_not_be_blank(cls, value: str) -> str:
+        reason = value.strip()
+        if not reason:
+            raise ValueError("reason must not be blank")
+        return reason
 
 
 class ChatRequest(BaseModel):

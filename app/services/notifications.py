@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.clock import Clock
@@ -141,30 +141,60 @@ class UserNotificationService:
             read_at=notification.read_at,
         )
 
+    def list_notifications(
+        self,
+        *,
+        user_id: str,
+        unread_only: bool = True,
+        limit: int = 20,
+    ) -> list[UserNotificationResult]:
+        if limit < 1 or limit > 100:
+            raise ValueError("limit must be between 1 and 100")
+        with self._session_factory() as session:
+            query = select(UserNotification).where(
+                UserNotification.user_id == user_id
+            )
+            if unread_only:
+                query = query.where(UserNotification.read_at.is_(None))
+            order_by = (
+                (
+                    UserNotification.created_at.asc(),
+                    UserNotification.notification_id.asc(),
+                )
+                if unread_only
+                else (
+                    UserNotification.created_at.desc(),
+                    UserNotification.notification_id.desc(),
+                )
+            )
+            notifications = list(
+                session.scalars(query.order_by(*order_by).limit(limit))
+            )
+            return [self._result(notification) for notification in notifications]
+
     def list_unread(
         self,
         *,
         user_id: str,
         limit: int = 20,
     ) -> list[UserNotificationResult]:
-        if limit < 1 or limit > 100:
-            raise ValueError("limit must be between 1 and 100")
+        return self.list_notifications(
+            user_id=user_id,
+            unread_only=True,
+            limit=limit,
+        )
+
+    def unread_count(self, *, user_id: str) -> int:
         with self._session_factory() as session:
-            notifications = list(
-                session.scalars(
-                    select(UserNotification)
-                    .where(
-                        UserNotification.user_id == user_id,
-                        UserNotification.read_at.is_(None),
-                    )
-                    .order_by(
-                        UserNotification.created_at.asc(),
-                        UserNotification.notification_id.asc(),
-                    )
-                    .limit(limit)
+            count = session.scalar(
+                select(func.count())
+                .select_from(UserNotification)
+                .where(
+                    UserNotification.user_id == user_id,
+                    UserNotification.read_at.is_(None),
                 )
             )
-            return [self._result(notification) for notification in notifications]
+            return int(count or 0)
 
     def mark_read(
         self,

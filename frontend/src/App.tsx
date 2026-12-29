@@ -7,6 +7,7 @@ import {
   streamChat,
 } from "./api";
 import { useRequiredAuth } from "./auth/AuthProvider";
+import { CustomerNav } from "./customer/CustomerNav";
 import { Icon } from "./Icon";
 import type {
   AppPhase,
@@ -345,7 +346,7 @@ export default function App() {
     void pollNotifications();
     const timer = window.setInterval(() => {
       void pollNotifications();
-    }, 1500);
+    }, 5000);
     return () => {
       controller.abort();
       window.clearInterval(timer);
@@ -690,6 +691,7 @@ export default function App() {
           </div>
         </div>
         <div className="top-divider" />
+        <CustomerNav />
         <div className="system-status">
           <span className="status-dot" />
           系统运行中

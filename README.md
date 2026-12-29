@@ -68,6 +68,17 @@
 - 页面刷新后自动恢复登录，访问令牌过期时自动刷新一次；
 - 详细设计见 [M6：真实登录、会话刷新与权限边界](docs/m6-authentication.md)。
 
+已完成用户侧订单与自助退货：
+
+- 登录后默认进入“我的订单”，可查看订单详情和物流时间线；
+- 订单详情可发起退货，提交前先检查资格、显示可退数量和截止时间；
+- 退货提交使用 `Idempotency-Key`，重复提交不会生成多张工单；
+- 退货列表、详情、处理时间线和允许状态下的撤销都已接入页面；
+- 通知中心展示历史通知、未读数量和单条已读操作；
+- 页面和 Agent 共用订单、资格、工单和状态机服务；
+- `DEMO_MODE=true` 时，新注册用户可在空订单页载入一次演示订单；
+- 详细设计见 [M7：用户侧订单、物流、自助退货与通知](docs/m7-customer-self-service.md)。
+
 ## 环境要求
 
 Python 3.12 或更高版本。接入模型需要能够访问 DeepSeek 接口。前端开发需要 Node.js 20 或更高版本。
@@ -116,6 +127,13 @@ python -m venv .venv
 
 这些账号只用于演示环境。运营人员不开放自助注册。
 
+## 演示模式
+
+`DEMO_MODE=true` 时，新注册的客户账号可以在空订单页点击“载入演示订单”，接口
+`POST /api/demo/orders` 会为当前用户生成两张演示订单，每个用户只会生成一次。
+`GET /api/config` 告诉前端是否开放这个功能。正式环境请保持 `DEMO_MODE=false`；
+当前 `.env.example` 默认开启，方便本地演示。
+
 ## Web API
 
 启动服务：
@@ -153,6 +171,17 @@ $headers = @{ Authorization = "Bearer $($login.access_token)" }
 - 刷新会话：`POST /api/auth/refresh`
 - 退出：`POST /api/auth/logout`
 - 当前用户：`GET /api/auth/me`
+
+用户侧订单、退货和通知接口：
+
+- 订单列表：`GET /api/orders`
+- 订单详情：`GET /api/orders/{order_id}`
+- 订单物流：`GET /api/orders/{order_id}/logistics`
+- 退货资格：`GET /api/orders/{order_id}/items/{order_item_id}/return-eligibility?quantity=1`
+- 创建退货：`POST /api/returns`，需要 `Idempotency-Key` 请求头
+- 撤销退货：`POST /api/returns/{ticket_no}/cancel`
+- 通知历史：`GET /api/notifications?unread_only=false`
+- 运营入口：`GET /api/ops/...`、`POST /api/ops/...`
 
 普通 JSON 对话：
 
@@ -227,7 +256,9 @@ cd ..
 关键界面截图：
 
 - [登录页](docs/screenshots/console-login.png)
-- [控制台首屏](docs/screenshots/console-home.png)
+- [我的订单](docs/screenshots/console-orders.png)
+- [订单详情和物流](docs/screenshots/console-order-detail.png)
+- [智能客服控制台](docs/screenshots/console-home.png)
 - [服务分类与主动提问](docs/screenshots/console-return-empty.png)
 - [用户咨询与服务处理过程](docs/screenshots/console-chinese.png)
 
@@ -247,12 +278,14 @@ cd ..
 .\scripts\start_demo.ps1 -Stop
 ```
 
-脚本会检查 Python 依赖、API Key、前端构建和端口，重置业务数据库与 checkpoint，启动 FastAPI，并在健康检查通过后打开浏览器。
+脚本会检查 Python 依赖、API Key、前端构建和端口，重置业务数据库与 checkpoint，启动 FastAPI，并在健康检查通过后打开浏览器。登录后进入“我的订单”，可通过顶部导航进入退货、通知和智能客服。
 
 默认会优先使用 8000；如果 8000 被其他项目占用，会自动从 8000～8099 选择空闲端口，
 并把实际地址打开到浏览器。也可以传入 `-Port 8010` 明确指定端口。
 
-本地展示数据与评测夹具相互独立，每次启动包含物流停滞、可退货、定制商品、超期订单等 5 个场景订单（`202600001`–`202600005`）。具体提问脚本和旁白稿见 [docs/demo-runbook.md](docs/demo-runbook.md)。
+本地展示数据与评测夹具相互独立，每次启动包含物流停滞、可退货、定制商品、超期订单等
+多笔场景订单（`202600001`–`202600010`）。具体提问脚本和旁白稿见
+[docs/demo-runbook.md](docs/demo-runbook.md)。
 
 常用检查方式：
 
@@ -296,15 +329,16 @@ cd ..
 | 路径 | 内容 |
 |---|---|
 | `app/agent/` | LangGraph、state、提示词、工具、确认约定和记忆 |
-| `app/api/` | HTTP 路由、认证接口、会话服务和 SSE 协议 |
-| `app/services/` | 账号认证、订单、物流、退货资格、幂等工单、运营和转人工 |
+| `app/api/` | HTTP 路由、认证接口、订单/退货/通知接口、会话服务和 SSE 协议 |
+| `app/services/` | 账号认证、订单、物流、退货资格、幂等工单、演示订单、运营和转人工 |
 | `app/models/` | SQLAlchemy 数据模型，包括登录会话 |
 | `app/schemas/` | 业务层返回结构 |
-| `frontend/` | React、TypeScript、登录界面和 Vite 控制台 |
+| `frontend/` | React、TypeScript、客户门户、登录界面和智能客服 |
 | `eval/` | 40 条评测用例和评测脚本 |
 | `scripts/` | 命令行对话、演示数据与启动脚本 |
 | `tests/` | 认证、业务、Agent、API、SSE、迁移和评测测试 |
 | `docs/screenshots/` | README 展示截图 |
 | `docs/m6-authentication.md` | 登录、刷新 Cookie、角色隔离与演示账号 |
+| `docs/m7-customer-self-service.md` | 订单、物流、自助退货、通知和演示订单 |
 | `docs/demo-runbook.md` | 面试投屏演示流程与故障预案 |
 

@@ -175,6 +175,10 @@ def test_user_and_operator_tokens_are_kept_on_their_own_side(
             "/api/auth/operator/me",
             headers={"Authorization": f"Bearer {operator_token}"},
         )
+        user_orders = client.get(
+            "/api/orders",
+            headers={"Authorization": f"Bearer {user_token}"},
+        )
         user_cannot_call_ops = client.get(
             "/api/ops/returns",
             headers={"Authorization": f"Bearer {user_token}"},
@@ -187,6 +191,7 @@ def test_user_and_operator_tokens_are_kept_on_their_own_side(
     assert operator_login.status_code == 200
     assert operator_me.status_code == 200
     assert operator_me.json()["roles"] == ["AFTER_SALES_AGENT"]
+    assert user_orders.status_code == 200
     assert user_cannot_call_ops.status_code == 401
     assert operator_cannot_call_user_api.status_code == 401
 

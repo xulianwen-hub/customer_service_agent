@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     access_token_ttl_seconds: int = 900
     refresh_token_ttl_days: int = 7
     refresh_cookie_secure: bool = False
+    demo_mode: bool = False
     local_tenant_id: str = "demo"
     user_rate_limit: int = 60
     operator_rate_limit: int = 180

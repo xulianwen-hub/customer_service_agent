@@ -18,11 +18,14 @@ from app.agent.graph import build_graph
 from app.agent.model import make_model
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
+from app.api.config import router as config_router
+from app.api.demo import router as demo_router
 from app.api.integrations import router as integrations_router
 from app.api.notifications import router as notifications_router
 from app.api.ops import OperationsAPIError
 from app.api.ops import router as ops_router
 from app.api.ops_reliability import router as ops_reliability_router
+from app.api.orders import router as orders_router
 from app.api.returns import router as returns_router
 from app.api.service import AgentChatService, ChatAPIError
 from app.core.clock import SystemClock
@@ -42,14 +45,21 @@ from app.services.exceptions import (
     AfterSalesConcurrentUpdateError,
     AfterSalesFactMissingError,
     AfterSalesNotFoundError,
+    AfterSalesRejectedError,
+    DemoDataUnavailableError,
+    DemoModeDisabledError,
+    IdempotencyConflictError,
     InvalidAfterSalesTransitionError,
     NotificationNotFoundError,
     OperatorCommandInProgressError,
     OperatorIdempotencyConflictError,
     OperatorNotFoundError,
     OperatorPermissionDeniedError,
+    OrderItemNotFoundError,
+    OrderNotFoundError,
     OutboxStateConflictError,
     RefundPreconditionError,
+    ReturnCannotBeCancelledError,
     TicketAssignmentRequiredError,
 )
 from app.services.local_commerce import LocalCommerceService
@@ -189,12 +199,15 @@ def create_app(
 
     app = FastAPI(title="ShopCare Agent", version="0.1.0", lifespan=lifespan)
     app.include_router(auth_router)
+    app.include_router(config_router)
     app.include_router(chat_router)
+    app.include_router(orders_router)
     app.include_router(returns_router)
     app.include_router(ops_router)
     app.include_router(ops_reliability_router)
     app.include_router(integrations_router)
     app.include_router(notifications_router)
+    app.include_router(demo_router)
 
     @app.middleware("http")
     async def observe_request(request: Request, call_next):
@@ -349,6 +362,104 @@ def create_app(
             },
         )
 
+    @app.exception_handler(OrderNotFoundError)
+    async def handle_order_not_found(
+        _request: Request, _error: OrderNotFoundError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": {
+                    "code": "order_not_found",
+                    "message": "未找到该订单，或当前身份无权查看。",
+                }
+            },
+        )
+
+    @app.exception_handler(OrderItemNotFoundError)
+    async def handle_order_item_not_found(
+        _request: Request, _error: OrderItemNotFoundError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": {
+                    "code": "order_item_not_found",
+                    "message": "未找到该订单商品，或当前身份无权查看。",
+                }
+            },
+        )
+
+    @app.exception_handler(IdempotencyConflictError)
+    async def handle_idempotency_conflict(
+        _request: Request, _error: IdempotencyConflictError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": {
+                    "code": "idempotency_conflict",
+                    "message": "同一个幂等键不能用于不同的请求内容。",
+                }
+            },
+        )
+
+    @app.exception_handler(AfterSalesRejectedError)
+    async def handle_after_sales_rejected(
+        _request: Request, error: AfterSalesRejectedError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": {
+                    "code": "after_sales_rejected",
+                    "message": error.eligibility.reason,
+                }
+            },
+        )
+
+    @app.exception_handler(ReturnCannotBeCancelledError)
+    async def handle_return_cannot_be_cancelled(
+        _request: Request, _error: ReturnCannotBeCancelledError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": {
+                    "code": "return_cannot_be_cancelled",
+                    "message": "当前退货申请状态不允许撤销。",
+                }
+            },
+        )
+
+    @app.exception_handler(DemoModeDisabledError)
+    async def handle_demo_mode_disabled(
+        _request: Request, _error: DemoModeDisabledError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": {
+                    "code": "demo_mode_disabled",
+                    "message": "当前环境未开放演示数据。",
+                }
+            },
+        )
+
+    @app.exception_handler(DemoDataUnavailableError)
+    async def handle_demo_data_unavailable(
+        _request: Request, _error: DemoDataUnavailableError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": {
+                    "code": "demo_data_unavailable",
+                    "message": "演示数据暂不可用，请先初始化演示环境。",
+                }
+            },
+        )
+
     async def handle_operation_conflict(
         _request: Request, error: Exception
     ) -> JSONResponse:
@@ -395,6 +506,17 @@ def create_app(
         @app.get("/ops", include_in_schema=False)
         @app.get("/ops/{path:path}", include_in_schema=False)
         def operations_frontend(path: str = "") -> FileResponse:
+            return FileResponse(index_file)
+
+        @app.get("/orders", include_in_schema=False)
+        @app.get("/orders/{path:path}", include_in_schema=False)
+        @app.get("/returns", include_in_schema=False)
+        @app.get("/returns/{path:path}", include_in_schema=False)
+        @app.get("/notifications", include_in_schema=False)
+        @app.get("/notifications/{path:path}", include_in_schema=False)
+        @app.get("/assistant", include_in_schema=False)
+        @app.get("/assistant/{path:path}", include_in_schema=False)
+        def customer_frontend(path: str = "") -> FileResponse:
             return FileResponse(index_file)
 
         app.mount("/", StaticFiles(directory=frontend_path, html=True), name="frontend")

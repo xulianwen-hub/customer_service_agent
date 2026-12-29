@@ -253,13 +253,22 @@ def test_approval_notification_is_delivered_to_the_user_and_marked_read(
             "/api/notifications",
             headers={"X-User-Id": "user-a"},
         )
+        all_notifications = client.get(
+            "/api/notifications?unread_only=false",
+            headers={"X-User-Id": "user-a"},
+        )
 
     assert approved.status_code == 200
     assert notifications.status_code == 200
+    assert notifications.json()["unread_count"] == 1
     body = notifications.json()["notifications"][0]
     assert body["title"] == "您的退货申请已经通过"
     assert TICKET_NO in body["content"]
-    assert other_user.json() == {"notifications": []}
+    assert other_user.json() == {"notifications": [], "unread_count": 0}
     assert marked.status_code == 200
     assert marked.json()["read_at"] is not None
-    assert after_read.json() == {"notifications": []}
+    assert after_read.json()["notifications"] == []
+    assert after_read.json()["unread_count"] == 0
+    assert all_notifications.status_code == 200
+    assert all_notifications.json()["unread_count"] == 0
+    assert all_notifications.json()["notifications"][0]["read_at"] is not None

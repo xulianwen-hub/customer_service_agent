@@ -76,6 +76,14 @@ class NotificationNotFoundError(CommerceError):
     code = "NOTIFICATION_NOT_FOUND"
 
 
+class DemoModeDisabledError(CommerceError):
+    code = "DEMO_MODE_DISABLED"
+
+
+class DemoDataUnavailableError(CommerceError):
+    code = "DEMO_DATA_UNAVAILABLE"
+
+
 class AfterSalesRejectedError(CommerceError):
     code = "AFTER_SALES_REJECTED"
 

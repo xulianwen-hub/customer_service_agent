@@ -29,6 +29,7 @@ class NotificationResponse(BaseModel):
 
 class NotificationListResponse(BaseModel):
     notifications: list[NotificationResponse]
+    unread_count: int
 
 
 def get_service(request: Request) -> UserNotificationService:
@@ -42,17 +43,21 @@ def get_service(request: Request) -> UserNotificationService:
 def list_notifications(
     request: Request,
     user_id: UserId,
+    unread_only: Annotated[bool, Query()] = True,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> NotificationListResponse:
-    notifications = get_service(request).list_unread(
+    service = get_service(request)
+    notifications = service.list_notifications(
         user_id=user_id,
+        unread_only=unread_only,
         limit=limit,
     )
     return NotificationListResponse(
         notifications=[
             NotificationResponse.model_validate(notification)
             for notification in notifications
-        ]
+        ],
+        unread_count=service.unread_count(user_id=user_id),
     )
 
 

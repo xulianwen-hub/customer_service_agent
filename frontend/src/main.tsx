@@ -1,21 +1,24 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
 
-import App from "./App";
 import OpsApp from "./OpsApp";
 import { AuthGate } from "./auth/AuthGate";
 import { AuthProvider } from "./auth/AuthProvider";
+import { CustomerRoutes } from "./customer/CustomerRoutes";
 import "./styles.css";
 
 const isOperationsConsole = window.location.pathname.startsWith("/ops");
 
 function CustomerEntry() {
   return (
-    <AuthProvider portal="user">
-      <AuthGate portal="user">
-        <App />
-      </AuthGate>
-    </AuthProvider>
+    <BrowserRouter>
+      <AuthProvider portal="user">
+        <AuthGate portal="user">
+          <CustomerRoutes />
+        </AuthGate>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 

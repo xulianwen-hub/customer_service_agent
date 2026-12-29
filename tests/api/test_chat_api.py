@@ -105,11 +105,25 @@ def test_built_frontend_is_served_at_root(tmp_path) -> None:
     with TestClient(app) as client:
         response = client.get("/")
         operations_page = client.get("/ops")
+        orders_page = client.get("/orders")
+        order_detail_page = client.get("/orders/202600001")
+        returns_page = client.get("/returns/R123")
+        notifications_page = client.get("/notifications")
+        assistant_page = client.get("/assistant")
 
     assert response.status_code == 200
     assert "ShopCare frontend" in response.text
     assert operations_page.status_code == 200
     assert "ShopCare frontend" in operations_page.text
+    for page in (
+        orders_page,
+        order_detail_page,
+        returns_page,
+        notifications_page,
+        assistant_page,
+    ):
+        assert page.status_code == 200
+        assert "ShopCare frontend" in page.text
 
 
 def test_chat_requires_a_user_identity() -> None:

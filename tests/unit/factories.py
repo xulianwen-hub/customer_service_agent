@@ -85,6 +85,7 @@ def add_active_ticket(
     quantity: int = 1,
     user_id: str = "user-a",
     tenant_id: str = "demo",
+    status: str = "PENDING_REVIEW",
 ) -> None:
     with session_factory() as session:
         session.add(
@@ -98,7 +99,7 @@ def add_active_ticket(
                 ticket_type="RETURN",
                 reason="已有售后申请",
                 quantity=quantity,
-                status="PENDING_REVIEW",
+                status=status,
                 idempotency_key=idempotency_key,
                 request_fingerprint="f" * 64,
                 created_at=NOW,
