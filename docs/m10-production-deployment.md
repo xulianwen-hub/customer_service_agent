@@ -91,6 +91,39 @@ docker compose --env-file .env.docker down -v
 docker compose --env-file .env.docker up --build
 ```
 
+## Render Blueprint
+
+仓库根目录的 `render.yaml` 提供 Render 一键部署配置：
+
+- Web Service 使用 Docker 运行时、免费计划、新加坡区域；
+- PostgreSQL 16 使用免费计划、仅内部网络访问；
+- `DATABASE_URL` 通过 `fromDatabase.connectionString` 自动注入；
+- `PRINCIPAL_SIGNING_SECRET` 由 Render 生成；
+- `APP_ENV=production`、`REFRESH_COOKIE_SECURE=true`；
+- `DEMO_MODE=true`、`SEED_DEMO_DATA=true`；
+- 部署触发条件为 GitHub CI 检查通过（`autoDeployTrigger: checksPass`）。
+
+部署步骤：
+
+1. 推送包含 `render.yaml` 的 `main` 分支并等待 CI 通过；
+2. 打开 [Deploy to Render](https://render.com/deploy?repo=https://github.com/xulianwen-hub/customer_service_agent)；
+3. 用 Render 账号登录并授权 GitHub 仓库；
+4. 确认 Blueprint 中的 Web Service 和 PostgreSQL，创建资源；
+5. 等待构建完成，记录生成的 `onrender.com` 地址；
+6. 在 `/health` 和客户门户各访问一次，验证冷启动、登录和订单列表。
+
+可选环境变量：
+
+- 启用智能客服：在 Render Dashboard 添加 `DEEPSEEK_API_KEY`，然后手动重新部署；
+- 启用支付回调：添加 `PAYMENT_CALLBACK_SECRET`。
+
+免费计划限制：
+
+- 免费 Web Service 15 分钟无请求后休眠，首次访问约需一分钟唤醒；
+- 免费 PostgreSQL 30 天后过期，长期使用需要升级数据库计划或改用外部 PostgreSQL；
+- 免费 Web Service 不支持持久化磁盘，聊天检查点会在实例重启后丢失；
+- 这些限制不影响订单、退货、运营和通知数据，因为它们存放在 PostgreSQL 中。
+
 ## 生产环境变量
 
 必须设置：

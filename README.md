@@ -1,6 +1,7 @@
 # ShopCare 安心售后平台
 
 [![CI](https://github.com/xulianwen-hub/customer_service_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/xulianwen-hub/customer_service_agent/actions/workflows/ci.yml)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/xulianwen-hub/customer_service_agent)
 
 一个可运行、可测试、可容器化部署的售后服务平台：客户可以查看订单与物流、提交和撤销退货、接收处理通知；运营人员可以在工作台完成认领、审核、回寄登记、仓库签收、质检和退款；内置一个受约束的 LangGraph 客服 Agent，把 AI 对话能力接到同一套确定性业务服务上。
 
@@ -11,6 +12,17 @@
 | ![客户订单列表](docs/screenshots/console-orders.png) | ![运营工作台](docs/screenshots/console-ops-workbench.png) |
 
 更多截图见 [docs/screenshots](docs/screenshots)。
+
+## 公网演示
+
+点击上方的 Deploy to Render 按钮，用 Render 账号连接本仓库后，会创建 Web Service 和 PostgreSQL 数据库。Blueprint 在 `render.yaml` 中，默认使用新加坡区域、Docker 构建、生产环境签名密钥和自动迁移。
+
+Render 免费计划有几个限制：
+
+- 免费 Web Service 空闲 15 分钟后会休眠，首次访问需要冷启动；
+- 免费 PostgreSQL 创建 30 天后过期，长期演示需要升级数据库计划或改用外部 PostgreSQL；
+- 免费 Web Service 不能挂载持久化磁盘，聊天检查点会在实例重启后丢失；
+- 未配置 `DEEPSEEK_API_KEY` 时，订单、退货、运营和通知功能仍可使用，智能客服返回模型不可用提示。部署后可在 Render 的 Environment 页面添加受限 Key。
 
 ## 功能范围
 
@@ -193,6 +205,7 @@ GitHub Actions 当前包含五个任务：
 | `scripts/` | 种子、迁移、演示启动、容器入口和 E2E 服务 |
 | `docs/` | 设计、测试、部署和演示文档 |
 | `Dockerfile` / `docker-compose.yml` | 容器与本地 PostgreSQL 部署 |
+| `render.yaml` | Render Blueprint 公网演示配置 |
 
 ## 文档
 
