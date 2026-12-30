@@ -7,7 +7,7 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.types import TypeDecorator
 
-from app.core.config import PROJECT_ROOT, settings
+from app.core.config import PROJECT_ROOT, normalize_database_url, settings
 
 
 class UTCDateTime(TypeDecorator[datetime]):
@@ -55,9 +55,10 @@ def create_sqlite_engine(url: str) -> Engine:
 
 def create_database_engine(url: str) -> Engine:
     """Create the configured database engine without forcing SQLite options."""
-    if url.startswith("sqlite:"):
-        return create_sqlite_engine(url)
-    return create_engine(url, pool_pre_ping=True)
+    normalized = normalize_database_url(url)
+    if normalized.startswith("sqlite:"):
+        return create_sqlite_engine(normalized)
+    return create_engine(normalized, pool_pre_ping=True)
 
 
 class Base(DeclarativeBase):

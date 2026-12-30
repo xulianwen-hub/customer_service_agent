@@ -3,7 +3,7 @@ from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import create_engine, inspect
 
-from app.core.config import PROJECT_ROOT, settings
+from app.core.config import PROJECT_ROOT, normalize_database_url, settings
 
 _BASELINE_TABLES = {
     "users",
@@ -49,16 +49,14 @@ def make_alembic_config(database_url: str | None = None) -> Config:
     """Build an Alembic config that works regardless of the current directory."""
     config = Config(str(PROJECT_ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
-    config.set_main_option(
-        "sqlalchemy.url",
-        (database_url or settings.database_url).replace("%", "%%"),
-    )
+    resolved_url = normalize_database_url(database_url or settings.database_url)
+    config.set_main_option("sqlalchemy.url", resolved_url.replace("%", "%%"))
     return config
 
 
 def upgrade_database(database_url: str | None = None) -> None:
     """Upgrade an empty, versioned, or pre-Alembic local database without reset."""
-    url = database_url or settings.database_url
+    url = normalize_database_url(database_url or settings.database_url)
     config = make_alembic_config(url)
     engine = create_engine(url)
     try:
@@ -173,7 +171,7 @@ def database_revision(database_url: str) -> str | None:
     from alembic.runtime.migration import MigrationContext
     from sqlalchemy import create_engine
 
-    engine = create_engine(database_url)
+    engine = create_engine(normalize_database_url(database_url))
     try:
         with engine.connect() as connection:
             return MigrationContext.configure(connection).get_current_revision()

@@ -115,6 +115,14 @@ def test_production_requires_signed_auth_secret_and_secure_cookie(
         settings.validate_runtime_security()
 
     monkeypatch.setattr(settings, "principal_signing_secret", "production-secret")
+    with pytest.raises(RuntimeError, match="at least 32 characters"):
+        settings.validate_runtime_security()
+
+    monkeypatch.setattr(
+        settings,
+        "principal_signing_secret",
+        "production-signing-secret-with-enough-random-length",
+    )
     with pytest.raises(RuntimeError, match="REFRESH_COOKIE_SECURE"):
         settings.validate_runtime_security()
 

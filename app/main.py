@@ -15,7 +15,7 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from app.agent.graph import build_graph
-from app.agent.model import make_model
+from app.agent.model import make_runtime_model
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.config import router as config_router
@@ -147,7 +147,7 @@ def create_app(
                 await asyncio.gather(worker_task, return_exceptions=True)
             return
 
-        factory = model_factory or partial(make_model, streaming=True)
+        factory = model_factory or partial(make_runtime_model, streaming=True)
         path = checkpoint_path or settings.checkpoint_database_path
         path.parent.mkdir(parents=True, exist_ok=True)
         commerce = commerce_service

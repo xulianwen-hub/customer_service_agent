@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shopcare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.docker}
+      POSTGRES_DB: shopcare
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopcare -d shopcare"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://shopcare:${POSTGRES_PASSWORD}@db:5432/shopcare
+      APP_ENV: ${APP_ENV:-development}
+      AUTH_MODE: signed
+      PRINCIPAL_SIGNING_SECRET: ${PRINCIPAL_SIGNING_SECRET:?Set PRINCIPAL_SIGNING_SECRET in .env.docker}
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      PAYMENT_CALLBACK_SECRET: ${PAYMENT_CALLBACK_SECRET:-}
+      CHECKPOINT_DATABASE_PATH: /var/lib/shopcare/checkpoints.db
+      OUTBOX_POLL_INTERVAL_SECONDS: ${OUTBOX_POLL_INTERVAL_SECONDS:-0.5}
+      DB_STARTUP_ATTEMPTS: ${DB_STARTUP_ATTEMPTS:-30}
+      DB_STARTUP_RETRY_SECONDS: ${DB_STARTUP_RETRY_SECONDS:-2}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-*}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - checkpoint_data:/var/lib/shopcare
+
+volumes:
+  postgres_data:
+  checkpoint_data:

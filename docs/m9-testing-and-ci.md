@@ -118,7 +118,7 @@ $env:SHOPCARE_TEST_DATABASE_URL = "postgresql+psycopg://shopcare:shopcare@127.0.
 
 ## CI
 
-[.github/workflows/ci.yml](../.github/workflows/ci.yml) 现在包含四个任务：
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) 现在包含五个任务：
 
 | Job | 检查 |
 |---|---|
@@ -126,13 +126,15 @@ $env:SHOPCARE_TEST_DATABASE_URL = "postgresql+psycopg://shopcare:shopcare@127.0.
 | Frontend tests and build | Vitest、TypeScript 检查、生产构建 |
 | Browser E2E | 启动独立测试服务，运行 Playwright 完整流程 |
 | PostgreSQL migrations and API | 启动 PostgreSQL 服务，执行迁移和 API 集成测试 |
+| Container build and smoke test | 构建镜像，在 PostgreSQL 上启动容器，验证健康检查、种子登录和订单查询 |
 
-CI 不调用真实 DeepSeek，也不验证生产部署。这些留给阶段 5。
+CI 不调用真实 DeepSeek。生产部署的容器与线上配置说明见
+[M10：容器化与生产部署](m10-production-deployment.md)。
 
 ## 当前边界
 
 - 前端 E2E 目前覆盖一条主链路，没有覆盖每个异常分支；
-- 浏览器 E2E 在 CI 使用系统 Chrome；
+- 浏览器 E2E 在 CI 使用系统 Chrome，缺失时 workflow 会尝试安装；
 - PostgreSQL 测试是选定的集成测试，不是把全部 SQLite 测试都跑一遍；
 - 本地演示默认仍使用 SQLite，PostgreSQL 测试用于验证生产数据库路径；
 - 前端测试未加入覆盖率门槛。

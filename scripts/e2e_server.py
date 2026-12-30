@@ -24,8 +24,9 @@ os.environ["PRINCIPAL_SIGNING_SECRET"] = "shopcare-e2e-signing-secret"
 os.environ["REFRESH_COOKIE_SECURE"] = "false"
 os.environ["DEMO_MODE"] = "false"
 os.environ["OUTBOX_POLL_INTERVAL_SECONDS"] = "0.2"
-# The E2E flow does not call the model. A dummy key still lets the default app boot.
-os.environ["DEEPSEEK_API_KEY"] = "e2e-model-not-called"
+# The E2E flow does not call the model. Keep the key empty so startup also
+# exercises the graceful model-unavailable fallback used by manual demos.
+os.environ["DEEPSEEK_API_KEY"] = ""
 
 from uvicorn import run  # noqa: E402
 

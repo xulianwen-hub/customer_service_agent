@@ -24,6 +24,7 @@ from openai import (
 from app.agent.confirmations import CANCELLED, CONFIRMED
 from app.agent.context import RequestContext
 from app.agent.graph import MAX_GRAPH_STEPS
+from app.agent.model import ModelNotConfiguredError
 from app.api.schemas import ChatResponse
 from app.api.streaming import StreamEvent
 
@@ -34,6 +35,7 @@ MODEL_UNAVAILABLE_ERRORS = (
     APITimeoutError,
     InternalServerError,
     RateLimitError,
+    ModelNotConfiguredError,
 )
 
 

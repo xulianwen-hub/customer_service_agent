@@ -113,6 +113,74 @@ jobs:
             frontend/playwright-report
           if-no-files-found: ignore
 
+  container:
+    name: Container build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: shopcare
+          POSTGRES_PASSWORD: shopcare
+          POSTGRES_DB: shopcare_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shopcare -d shopcare_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build container image
+        run: docker build --tag shopcare-agent:ci .
+
+      - name: Start container against PostgreSQL
+        run: |
+          docker run -d --name shopcare-container --network host \
+            -e DATABASE_URL="postgresql+psycopg://shopcare:shopcare@127.0.0.1:5432/shopcare_test" \
+            -e APP_ENV=development \
+            -e AUTH_MODE=signed \
+            -e PRINCIPAL_SIGNING_SECRET="ci-container-signing-secret-at-least-32-chars" \
+            -e REFRESH_COOKIE_SECURE=false \
+            -e DEMO_MODE=true \
+            -e SEED_DEMO_DATA=true \
+            -e DEEPSEEK_API_KEY= \
+            -e FORWARDED_ALLOW_IPS="*" \
+            shopcare-agent:ci
+
+      - name: Wait for container health
+        run: |
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs shopcare-container
+          exit 1
+
+      - name: Check seeded login and orders in container
+        run: |
+          token=$(curl -fsS -X POST http://127.0.0.1:8000/api/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"email":"demo-user-a@example.com","password":"ShopCareDemo123!"}' \
+            | jq -r .access_token)
+          curl -fsS http://127.0.0.1:8000/api/orders \
+            -H "Authorization: Bearer ${token}" \
+            | jq -e '.orders | length >= 8'
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs shopcare-container
+
+      - name: Stop container
+        if: always()
+        run: docker rm -f shopcare-container
+
   postgres:
     name: PostgreSQL migrations and API
     runs-on: ubuntu-latest
